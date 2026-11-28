@@ -26,8 +26,8 @@ A `UserId` cannot be passed where an `OrderId` is expected, and the prefix says 
 
 | Package | Contains |
 |---------|----------|
-| `TypedIds` | The attribute, the generator and the `System.Text.Json` converters. Reference this one |
-| `TypedIds.EfCore` | EF Core converters, key generation and `UseTypedIds()` |
+| `Shojy.TypedIds` | The attribute, the generator and the `System.Text.Json` converters. Reference this one |
+| `Shojy.TypedIds.EfCore` | EF Core converters, key generation and `UseTypedIds()` |
 
 The packages are not on NuGet yet. To use them now, build them and add the output folder as a package source:
 

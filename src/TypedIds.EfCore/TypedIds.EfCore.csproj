@@ -4,6 +4,7 @@
     <!-- No supported EF Core release targets .NET Standard, so this package follows EF Core: 11.x on net11.0, 10.x on net10.0. -->
     <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <RootNamespace>TypedIds.EfCore</RootNamespace>
+    <PackageId>Shojy.TypedIds.EfCore</PackageId>
     <Description>EF Core value converters, key generation and registration for TypedIds.</Description>
   </PropertyGroup>
 

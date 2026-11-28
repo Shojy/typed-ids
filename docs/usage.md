@@ -3,11 +3,11 @@
 ## Install
 
 ```powershell
-dotnet add package TypedIds
-dotnet add package TypedIds.EfCore   # only if you use EF Core
+dotnet add package Shojy.TypedIds
+dotnet add package Shojy.TypedIds.EfCore   # only if you use EF Core
 ```
 
-`TypedIds` carries the source generator inside it. Nothing else needs referencing.
+`Shojy.TypedIds` carries the source generator inside it. Nothing else needs referencing. The package is called `Shojy.TypedIds` because `TypedIds` was already taken on nuget.org. The assembly and the namespaces are still `TypedIds`.
 
 ## Declare an ID
 

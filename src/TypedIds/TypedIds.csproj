@@ -3,6 +3,8 @@
   <PropertyGroup>
     <TargetFrameworks>net11.0;net10.0;netstandard2.1;netstandard2.0</TargetFrameworks>
     <RootNamespace>TypedIds</RootNamespace>
+    <!-- "TypedIds" is already taken on nuget.org. The assembly and namespaces keep their short names. -->
+    <PackageId>Shojy.TypedIds</PackageId>
     <Description>Strongly typed IDs generated from an attribute. UUIDv7, UUIDv4, ULID and Nano ID backing, optional prefixes, and System.Text.Json support.</Description>
   </PropertyGroup>
 
