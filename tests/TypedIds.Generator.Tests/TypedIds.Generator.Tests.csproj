@@ -8,7 +8,9 @@
   <ItemGroup>
     <!-- The generator itself compiles against Roslyn 4.8. The reference-assembly package needs 4.11, so the tests override it. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.11.0" />
-    <PackageReference Include="Basic.Reference.Assemblies.Net100" />
+    <!-- Snippets compile against the reference assemblies that match the framework the tests run on. -->
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net110" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
 
   <ItemGroup>
