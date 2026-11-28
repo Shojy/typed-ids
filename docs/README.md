@@ -5,6 +5,7 @@ Strongly typed IDs for .NET, written as a Roslyn source generator.
 | Document | What it covers |
 |----------|----------------|
 | [usage.md](usage.md) | Installing, declaring IDs, JSON, ASP.NET Core, EF Core, diagnostics |
+| [releasing.md](releasing.md) | How releases and versions work, and the one-time setup for GitHub and nuget.org |
 | [architecture.md](architecture.md) | The projects, how the generated code reaches generic code, and the known limits |
 | [spec/id-formats.md](spec/id-formats.md) | Exact text, parsing, ordering and empty-value rules for every backing type |
 | [decisions/](decisions/) | Why things are the way they are |
@@ -19,3 +20,4 @@ Strongly typed IDs for .NET, written as a Roslyn source generator.
 | [0004](decisions/0004-efcore-integration.md) | EF Core integration |
 | [0005](decisions/0005-target-frameworks.md) | Target frameworks and how they are tested |
 | [0006](decisions/0006-reference-type-ids.md) | Typed IDs as classes and record classes |
+| [0007](decisions/0007-automated-releases.md) | Automated releases |

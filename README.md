@@ -29,7 +29,9 @@ A `UserId` cannot be passed where an `OrderId` is expected, and the prefix says 
 | `Shojy.TypedIds` | The attribute, the generator and the `System.Text.Json` converters. Reference this one |
 | `Shojy.TypedIds.EfCore` | EF Core converters, key generation and `UseTypedIds()` |
 
-The packages are not on NuGet yet. To use them now, build them and add the output folder as a package source:
+The name `TypedIds` was already taken on nuget.org, so the packages are called `Shojy.TypedIds` and `Shojy.TypedIds.EfCore`. The assembly and the namespaces are still `TypedIds`.
+
+Releases are made automatically when a pull request with a `feat`, `fix`, `perf` or breaking change is merged into `main`, starting at 1.0.0 ([how](docs/releasing.md)). Until the first one is published, build the packages yourself and add the output folder as a package source:
 
 ```powershell
 dotnet pack TypedIds.slnx -c Release -o <folder>
@@ -113,6 +115,8 @@ dotnet test TypedIds.slnx
 ```
 
 `TypedIds.Tests` also runs on `net8.0` and, on Windows, `net48`. Those targets pick the .NET Standard builds of the library, so both of them run for real.
+
+The scripts behind the release workflow have their own tests: `Invoke-Pester tests/scripts` (Pester 5 or later).
 
 ## Licence
 

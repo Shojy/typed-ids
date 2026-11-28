@@ -9,7 +9,8 @@ Inherits `D:\CLAUDE.md`. This file wins if they conflict.
 - `src\TypedIds`: runtime library. Attribute, `BackingTypes`, interfaces, ID generation and text codecs, and the `System.Text.Json` converters. Ships the generator inside its package.
 - `src\TypedIds.Generator`: the source generator. `netstandard2.0` analyzer, never referenced as a normal library.
 - `src\TypedIds.EfCore`: EF Core value converters, key generation and the `UseTypedIds()` registration.
-- `tests\`: one test project per `src` project.
+- `tests\`: one test project per `src` project. `tests\scripts` holds the Pester tests for the release scripts.
+- `.github\workflows`: `ci.yml` (pull requests, and called by the release) and `release.yml` (merges to `main`). `.github\scripts`: the version and changelog logic they use.
 - `docs\`: architecture, decisions (ADRs), specs. Start at `docs\README.md`.
 
 ## Build and test
@@ -17,6 +18,7 @@ Inherits `D:\CLAUDE.md`. This file wins if they conflict.
 - `dotnet test TypedIds.slnx`
 - Targets: `src\TypedIds` is `net11.0;net10.0;netstandard2.1;netstandard2.0`. `src\TypedIds.EfCore` is `net11.0;net10.0` because no supported EF Core release targets .NET Standard.
 - `tests\TypedIds.Tests` also runs on `net8.0` and `net48` so the .NET Standard builds of the library are exercised at runtime.
+- `Invoke-Pester tests/scripts` tests the release scripts. It needs Pester 5 or later, and Windows PowerShell's built-in Pester is version 3.
 - Warnings are errors. Fix them, do not suppress them.
 
 ## Conventions
@@ -27,6 +29,9 @@ Inherits `D:\CLAUDE.md`. This file wins if they conflict.
 - `Debug` builds can fail with a locked `TypedIds.Generator.dll` while an editor's language server has it open. Build with `-c Release` rather than stopping the editor.
 - Every public type has XML documentation.
 - Decisions that took thought get an ADR in `docs\decisions\`.
+- Commit messages and pull request titles decide the version number. `feat` is a minor release, `fix` and `perf` are patches, `!` or a `BREAKING CHANGE:` footer is a major release, and everything else releases nothing. Write them with care. See `docs\releasing.md`.
+- Never edit `VersionPrefix` in `Directory.Build.props`. The release workflow stamps it after it publishes.
+- The NuGet package ids are `Shojy.TypedIds` and `Shojy.TypedIds.EfCore`. The assemblies and namespaces are `TypedIds`.
 
 ## Git
 - Commit as you go: after each working feature or confirmed fix, not in one lump at the end.
