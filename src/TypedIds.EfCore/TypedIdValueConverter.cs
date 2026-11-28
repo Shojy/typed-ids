@@ -2,6 +2,7 @@ using System;
 using System.Linq.Expressions;
 using System.Reflection;
 using TypedIds.EfCore.Internal;
+using TypedIds.Internal;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
@@ -15,7 +16,7 @@ namespace TypedIds.EfCore;
 /// <typeparam name="TId">The typed ID.</typeparam>
 /// <typeparam name="TValue">The raw value type.</typeparam>
 public sealed class TypedIdValueConverter<TId, TValue> : ValueConverter<TId, TValue>
-    where TId : struct, ITypedId<TId, TValue>
+    where TId : ITypedId<TId, TValue>
     where TValue : notnull
 {
     /// <summary>Creates the converter.</summary>
@@ -25,7 +26,7 @@ public sealed class TypedIdValueConverter<TId, TValue> : ValueConverter<TId, TVa
     }
 
     // Built by hand rather than as lambdas, so the expressions bind to the ID's own public members. A lambda over
-    // the interface would box the struct on every conversion.
+    // the interface would box a struct on every conversion.
     private static Expression<Func<TId, TValue>> ToProvider()
     {
         var id = Expression.Parameter(typeof(TId), "id");
@@ -54,7 +55,7 @@ public sealed class TypedIdValueConverter<TId, TValue> : ValueConverter<TId, TVa
 /// </summary>
 /// <typeparam name="TId">The typed ID.</typeparam>
 public sealed class TypedIdStringConverter<TId> : ValueConverter<TId, string>
-    where TId : struct, ITypedId<TId>
+    where TId : ITypedId<TId>
 {
     /// <summary>Creates the converter.</summary>
     public TypedIdStringConverter()
@@ -78,11 +79,14 @@ public sealed class TypedIdStringConverter<TId> : ValueConverter<TId, string>
 /// <summary>Creates a new ID of the backing type the ID declares, for keys the caller did not set.</summary>
 /// <typeparam name="TId">The typed ID.</typeparam>
 public sealed class TypedIdValueGenerator<TId> : ValueGenerator<TId>
-    where TId : struct, ITypedId<TId>
+    where TId : ITypedId<TId>
 {
+    // Only a witness for the generated factory. See ITypedId<TSelf>.
+    private readonly ITypedId<TId> _witness = TypedIdSupport.GetWitness<TId>();
+
     /// <summary>The IDs are real, not placeholders that the database replaces.</summary>
     public override bool GeneratesTemporaryValues => false;
 
     /// <inheritdoc />
-    public override TId Next(EntityEntry entry) => default(TId).NewId();
+    public override TId Next(EntityEntry entry) => _witness.NewId();
 }

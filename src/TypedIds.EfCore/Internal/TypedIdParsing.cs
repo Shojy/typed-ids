@@ -1,4 +1,5 @@
 using System;
+using TypedIds.Internal;
 
 namespace TypedIds.EfCore.Internal;
 
@@ -6,12 +7,12 @@ namespace TypedIds.EfCore.Internal;
 internal static class TypedIdParsing
 {
     public static TId Parse<TId>(string text)
-        where TId : struct, ITypedId<TId>
+        where TId : ITypedId<TId>
     {
-        // default(TId) is only a witness for the generated parser. See ITypedId<TSelf>.
-        if (default(TId).TryParseId(text, out var id))
+        // Only a witness for the generated parser. See ITypedId<TSelf>.
+        if (TypedIdSupport.GetWitness<TId>().TryParseId(text, out var id))
         {
-            return id;
+            return id!;
         }
 
         throw new FormatException($"'{text}' is not a valid {typeof(TId).Name}.");

@@ -15,6 +15,17 @@ public readonly partial record struct EventId;
 [TypedId("tag_", BackingTypes.NanoID)]
 public readonly partial record struct TagId;
 
+// The same three backings as classes. A class ID is null until EF Core generates it, so keys say "= null!".
+
+[TypedId("cus_")]
+public sealed partial class CustomerId;
+
+[TypedId("inv_", BackingTypes.ULID)]
+public sealed partial record InvoiceId;
+
+[TypedId("cpn_", BackingTypes.NanoID)]
+public sealed partial class CouponId;
+
 public class User
 {
     public UserId Id { get; set; }
@@ -61,6 +72,41 @@ public class UserTag
     public TagId TagId { get; set; }
 }
 
+public class Customer
+{
+    public CustomerId Id { get; set; } = null!;
+
+    public string Name { get; set; } = string.Empty;
+
+    public CustomerId? ReferredById { get; set; }
+
+    public Customer? ReferredBy { get; set; }
+
+    public List<Invoice> Invoices { get; set; } = new();
+}
+
+public class Invoice
+{
+    public InvoiceId Id { get; set; } = null!;
+
+    public CustomerId CustomerId { get; set; } = null!;
+
+    public Customer? Customer { get; set; }
+
+    public CouponId? CouponId { get; set; }
+
+    public Coupon? Coupon { get; set; }
+
+    public decimal Total { get; set; }
+}
+
+public class Coupon
+{
+    public CouponId Id { get; set; } = null!;
+
+    public string Label { get; set; } = string.Empty;
+}
+
 /// <summary>The shape every test database shares. Each subclass is its own context type, because EF caches one model per type.</summary>
 public abstract class TestDbBase : DbContext
 {
@@ -79,10 +125,18 @@ public abstract class TestDbBase : DbContext
 
     public DbSet<UserTag> UserTags => Set<UserTag>();
 
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>().HasOne(u => u.Manager).WithMany().HasForeignKey(u => u.ManagerId);
         modelBuilder.Entity<UserTag>().HasKey(t => new { t.UserId, t.TagId });
+        modelBuilder.Entity<Customer>().HasOne(c => c.ReferredBy).WithMany().HasForeignKey(c => c.ReferredById);
+        modelBuilder.Entity<Invoice>().HasOne(i => i.Coupon).WithMany().HasForeignKey(i => i.CouponId);
     }
 }
 
@@ -120,6 +174,11 @@ public sealed class OverrideDb : TestDbBase
         modelBuilder.Entity<User>().Property(u => u.ManagerId).HasTypedIdStorage(TypedIdStorage.PrefixedString);
         modelBuilder.Entity<Tag>().Property(t => t.Id).HasTypedIdStorage(TypedIdStorage.PrefixedString);
         modelBuilder.Entity<AuditEvent>().Property(e => e.Id).HasConversion<string>();
+
+        // Classes use the same call. An optional class ID is just the class, so there is one overload for both.
+        modelBuilder.Entity<Customer>().Property(c => c.Id).HasTypedIdStorage(TypedIdStorage.PrefixedString);
+        modelBuilder.Entity<Customer>().Property(c => c.ReferredById).HasTypedIdStorage(TypedIdStorage.PrefixedString);
+        modelBuilder.Entity<Coupon>().Property(c => c.Id).HasTypedIdStorage(TypedIdStorage.PrefixedString);
     }
 }
 
