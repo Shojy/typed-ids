@@ -9,10 +9,19 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/.github/">
+    <File Path=".github/scripts/plan-release.ps1" />
+    <File Path=".github/scripts/Release.psm1" />
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/TypedIds/TypedIds.csproj" />
     <Project Path="src/TypedIds.EfCore/TypedIds.EfCore.csproj" />
     <Project Path="src/TypedIds.Generator/TypedIds.Generator.csproj" />
+  </Folder>
+  <Folder Name="/tests/scripts/">
+    <File Path="tests/scripts/Release.Tests.ps1" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TypedIds.Consumers.NetStandard/TypedIds.Consumers.NetStandard.csproj" />

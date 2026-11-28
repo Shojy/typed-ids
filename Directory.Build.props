@@ -10,6 +10,8 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>
+    <!-- Lets a package built on GitHub Actions be rebuilt byte for byte, and SourceLink-style paths work. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <VersionPrefix>1.0.0</VersionPrefix>
   </PropertyGroup>
 

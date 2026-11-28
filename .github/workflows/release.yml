@@ -1,0 +1,210 @@
+name: Release
+
+# When a pull request is merged into main: build and test, then work out the next version from the Conventional
+# Commits since the last release, pack, prepare a GitHub release, publish to nuget.org, and only then stamp the
+# version into the repository, tag it and publish the release. docs/releasing.md explains the rules and the setup.
+#
+# The nuget.org Trusted Publishing policy names this file, so do not rename it without changing the policy.
+on:
+  push:
+    branches: [main]
+  # For running a release by hand from main, for example after fixing the setup.
+  workflow_dispatch:
+
+# Releases never overlap, and one that is running is never cancelled halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Release
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write       # push the version commit and the tag, and create the release
+      id-token: write      # let NuGet/login trade this run's identity for a short-lived API key
+      pull-requests: read  # find the merged pull request that this commit belongs to
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the version comes from the commits since the last tag
+
+      # Two reasons not to release from this run. Either way the tests above still ran.
+      - name: Check this commit should be released
+        id: guard
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha = $env:GITHUB_SHA
+          $proceed = $true
+          $reason = ''
+
+          git fetch --quiet --no-tags origin main
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch main.' }
+          $tip = (git rev-parse origin/main).Trim()
+
+          if ($tip -ne $sha) {
+            # A newer commit is on main. Its own run starts from the same last tag, so it releases these changes too.
+            $proceed = $false
+            $reason = "main has already moved on to $($tip.Substring(0, 7)). The run for that commit releases these changes too."
+          }
+          elseif ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $merged = gh api "repos/$env:GITHUB_REPOSITORY/commits/$sha/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | length'
+            if ($LASTEXITCODE -ne 0) { throw 'Could not look up the pull request for this commit.' }
+            if ([int]$merged -lt 1) {
+              $proceed = $false
+              $reason = 'This commit is not the merge of a pull request, so it is not released.'
+            }
+          }
+
+          if (-not $proceed) { Write-Host "::notice title=No release::$reason" }
+          Add-Content $env:GITHUB_OUTPUT "proceed=$($proceed.ToString().ToLowerInvariant())"
+
+      - name: Work out the version and the release notes
+        id: plan
+        if: steps.guard.outputs.proceed == 'true'
+        shell: pwsh
+        run: ./.github/scripts/plan-release.ps1 -RepositoryUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+
+      - name: Set up .NET
+        if: steps.plan.outputs.release == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Pack
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          dotnet pack TypedIds.slnx --configuration Release --output dist \
+            -p:Version="$VERSION" \
+            -p:RepositoryUrl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -p:RepositoryCommit="$GITHUB_SHA" \
+            -p:PackageProjectUrl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+          ls -l dist
+          test "$(ls dist/*.nupkg | wc -l)" -eq 2
+          test -f "dist/Shojy.TypedIds.$VERSION.nupkg"
+          test -f "dist/Shojy.TypedIds.EfCore.$VERSION.nupkg"
+
+      # A draft has no tag yet, and nobody can see it. It is published at the end, once the tag exists.
+      - name: Prepare the GitHub release as a draft
+        id: draft
+        if: steps.plan.outputs.release == 'true'
+        shell: pwsh
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+
+          # An earlier run may have stopped after preparing its draft. Replace it. A published release is never touched.
+          $published = gh api "repos/$repo/releases" --paginate --jq ".[] | select(.draft == false and .tag_name == `"$env:TAG`") | .id"
+          if ($published) { throw "$env:TAG has already been released." }
+          $stale = gh api "repos/$repo/releases" --paginate --jq ".[] | select(.draft == true and .tag_name == `"$env:TAG`") | .id"
+          foreach ($id in @($stale)) { if ($id) { gh api --method DELETE "repos/$repo/releases/$id" | Out-Null } }
+
+          $packages = (Get-ChildItem dist -Filter *.nupkg).FullName
+          gh release create $env:TAG @packages --draft --title $env:TAG --notes-file release-notes.md --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
+
+          $id = gh api "repos/$repo/releases" --paginate --jq ".[] | select(.draft == true and .tag_name == `"$env:TAG`") | .id"
+          if (-not $id) { throw 'The draft release was created but could not be found.' }
+          Add-Content $env:GITHUB_OUTPUT "id=$id"
+
+      # The key lasts an hour, so it is requested just before it is used.
+      - name: Log in to NuGet (trusted publishing)
+        id: nuget-login
+        if: steps.plan.outputs.release == 'true'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # --skip-duplicate makes a rerun safe: a version that is already on nuget.org is left alone.
+      - name: Publish to NuGet
+        if: steps.plan.outputs.release == 'true'
+        run: >
+          dotnet nuget push "dist/*.nupkg"
+          --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      # Only now, with the packages published, does the repository learn the new version.
+      - name: Stamp the version and tag it
+        if: steps.plan.outputs.release == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          git ls-remote --exit-code --tags origin "refs/tags/$env:TAG" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "$env:TAG is already on origin, so an earlier run stamped it. Nothing to do."
+            return
+          }
+
+          Import-Module ./.github/scripts/Release.psm1 -Force
+          $changed = Set-ProjectVersion -Path Directory.Build.props -Version $env:VERSION
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Every release gets its own commit and tag. When the file already holds this version, as it does for
+          # the very first release, the commit is empty.
+          if ($changed) { git add Directory.Build.props }
+          git commit --quiet --allow-empty -m "chore(release): $env:TAG [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not commit the version.' }
+
+          git tag -a $env:TAG -m $env:TAG
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the tag.' }
+
+          # Atomic, and a plain push: if main has moved since this run started, it fails rather than overwriting it.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$env:TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not push the version commit and the tag to main.' }
+
+      - name: Publish the GitHub release
+        if: steps.plan.outputs.release == 'true'
+        shell: pwsh
+        env:
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" -F draft=false -f make_latest=true | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }
+
+      - name: Summarise
+        if: steps.plan.outputs.release == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          Add-Content $env:GITHUB_STEP_SUMMARY @(
+            "## Released $env:TAG",
+            '',
+            "- NuGet: [Shojy.TypedIds $env:VERSION](https://www.nuget.org/packages/Shojy.TypedIds/$env:VERSION), [Shojy.TypedIds.EfCore $env:VERSION](https://www.nuget.org/packages/Shojy.TypedIds.EfCore/$env:VERSION)",
+            "- GitHub: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$env:TAG"
+          )
