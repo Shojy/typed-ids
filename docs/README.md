@@ -1,0 +1,20 @@
+# TypedIds docs
+
+Strongly typed IDs for .NET, written as a Roslyn source generator.
+
+| Document | What it covers |
+|----------|----------------|
+| [usage.md](usage.md) | Installing, declaring IDs, JSON, ASP.NET Core, EF Core, diagnostics |
+| [architecture.md](architecture.md) | The projects, how the generated code reaches generic code, and the known limits |
+| [spec/id-formats.md](spec/id-formats.md) | Exact text, parsing, ordering and empty-value rules for every backing type |
+| [decisions/](decisions/) | Why things are the way they are |
+
+## Decisions
+
+| ADR | Title |
+|-----|-------|
+| [0001](decisions/0001-generator-is-a-separate-project.md) | The generator is a third project |
+| [0002](decisions/0002-id-text-formats.md) | ID text formats and backing types |
+| [0003](decisions/0003-witness-pattern.md) | Generic code reaches generated code through a witness, not static abstract members |
+| [0004](decisions/0004-efcore-integration.md) | EF Core integration |
+| [0005](decisions/0005-target-frameworks.md) | Target frameworks and how they are tested |
