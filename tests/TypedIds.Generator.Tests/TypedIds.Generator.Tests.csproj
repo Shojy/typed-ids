@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <RootNamespace>TypedIds.Generator.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The generator itself compiles against Roslyn 4.8. The reference-assembly package needs 4.11, so the tests override it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.11.0" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TypedIds\TypedIds.csproj" />
+    <!-- The generator is used as a normal library here so the tests can drive it directly. -->
+    <ProjectReference Include="..\..\src\TypedIds.Generator\TypedIds.Generator.csproj" />
+  </ItemGroup>
+
+</Project>

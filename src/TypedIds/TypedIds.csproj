@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;netstandard2.1;netstandard2.0</TargetFrameworks>
+    <RootNamespace>TypedIds</RootNamespace>
+    <Description>Strongly typed IDs generated from an attribute. UUIDv7, UUIDv4, ULID and Nano ID backing, optional prefixes, and System.Text.Json support.</Description>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'netstandard2.1'">
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Builds the generator first. It is packed as an analyzer, not referenced as a library. -->
+    <ProjectReference Include="..\TypedIds.Generator\TypedIds.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\TypedIds.Generator\bin\$(Configuration)\netstandard2.0\TypedIds.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

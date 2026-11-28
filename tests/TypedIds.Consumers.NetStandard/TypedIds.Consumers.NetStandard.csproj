@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compile-only check. Libraries that target .NET Standard are the consumers with the fewest language and
+    framework features, so the generated code has to build here with warnings as errors. No tests run in this project.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
+    <RootNamespace>TypedIds.Consumers.NetStandard</RootNamespace>
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TypedIds\TypedIds.csproj" />
+    <ProjectReference Include="..\..\src\TypedIds.Generator\TypedIds.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

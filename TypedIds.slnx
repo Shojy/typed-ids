@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/TypedIds/TypedIds.csproj" />
+    <Project Path="src/TypedIds.EfCore/TypedIds.EfCore.csproj" />
+    <Project Path="src/TypedIds.Generator/TypedIds.Generator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TypedIds.Consumers.NetStandard/TypedIds.Consumers.NetStandard.csproj" />
+    <Project Path="tests/TypedIds.EfCore.Tests/TypedIds.EfCore.Tests.csproj" />
+    <Project Path="tests/TypedIds.Generator.Tests/TypedIds.Generator.Tests.csproj" />
+    <Project Path="tests/TypedIds.Tests/TypedIds.Tests.csproj" />
+  </Folder>
+</Solution>
