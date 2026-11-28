@@ -1,6 +1,6 @@
 # TypedIds
 
-Strongly typed IDs for .NET, written as a Roslyn incremental source generator. Put `[TypedId("usr_", BackingTypes.UUIDv7)]` on a partial `struct` or `record struct` and the generator writes the rest.
+Strongly typed IDs for .NET, written as a Roslyn incremental source generator. Put `[TypedId("usr_", BackingTypes.UUIDv7)]` on a partial `struct` or `record struct`, or on a sealed partial `class` or `record`, and the generator writes the rest.
 
 Inherits `D:\CLAUDE.md`. This file wins if they conflict.
 
@@ -22,7 +22,9 @@ Inherits `D:\CLAUDE.md`. This file wins if they conflict.
 ## Conventions
 - UK English in code comments, docs, messages and commit messages.
 - Generated code must compile for every consumer target framework down to `netstandard2.0` and C# 8. Detect what the consumer's compilation offers, do not assume it.
-- Generic infrastructure (JSON converters, EF converters) must work on `netstandard2.0`, so it cannot use static abstract members. Use the witness pattern described in `docs\decisions\0003-witness-pattern.md`.
+- Generic infrastructure (JSON converters, EF converters) must work on `netstandard2.0`, so it cannot use static abstract members. Use the witness pattern described in `docs\decisions\0003-witness-pattern.md`, and see `docs\decisions\0006-reference-type-ids.md` for how a class provides its witness.
+- A typed ID may be a struct or a sealed class. Code that handles IDs generically must work for both, so never assume `default(T)` is a usable instance or that a value cannot be `null`.
+- `Debug` builds can fail with a locked `TypedIds.Generator.dll` while an editor's language server has it open. Build with `-c Release` rather than stopping the editor.
 - Every public type has XML documentation.
 - Decisions that took thought get an ADR in `docs\decisions\`.
 

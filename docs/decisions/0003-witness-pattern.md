@@ -1,5 +1,5 @@
 # 0003: Generic code reaches generated code through a witness, not static abstract members
-Status: accepted
+Status: superseded by 0006
 Date: 2026-11-28
 
 ## Context

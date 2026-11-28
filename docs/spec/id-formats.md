@@ -55,14 +55,21 @@ A ULID is 128 bits, held in a `Guid` whose big-endian bytes are the ULID's bytes
 
 ## Empty values
 
-`default` is the "no ID" value.
+The all-zero ID is the "no ID" value. For a struct it is `default`. A class has no `default` instance, so it has a shared `Empty` instance, and `null` means there is no ID object at all. `Empty` is a real value that is saved, parsed and compared like any other, and it is never treated as unset.
 
 | Backing | `default` reads as |
 |---------|--------------------|
 | UUID, ULID | All zeros: `usr_00000000000000000000000000000000` |
 | Nano ID | 21 zeros: `ses_000000000000000000000` |
 
-An empty ID round-trips through text and JSON. A Nano ID constructed from a string must be valid, and 21 zeros is valid, so `new SessionId(default(SessionId).Value) == default`.
+An empty ID round-trips through text and JSON. A Nano ID constructed from a string must be valid, and 21 zeros is valid, so `new SessionId(default(SessionId).Value) == default`. For a class, `new CouponId(CouponId.Empty.Value)` equals `CouponId.Empty`.
+
+## Null (classes only)
+
+- Equality: `null == null` is true, and a null ID equals no other ID.
+- Ordering: `null` sorts before every ID. `CompareTo(null)` is 1.
+- Text: `TryParse` sets its `out` parameter to `null` on failure. `Parse(null)` throws `ArgumentNullException`.
+- JSON: `null` reads as `null` and is written as `null`.
 
 ## Prefix rules
 

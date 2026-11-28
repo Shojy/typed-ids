@@ -18,9 +18,19 @@ using TypedIds;
 public readonly partial record struct UserId;
 ```
 
-- The type must be `partial`. It may be a `record struct` or a plain `struct`, `readonly` or not.
-- Write `readonly partial`, not `partial readonly`. C# requires `partial` to come immediately before `struct` or `record`, and the other order fails with CS0267.
-- A plain `struct` written with a semicolon (`partial struct Foo;`) needs C# 12. On older language versions write `partial struct Foo { }`.
+There are four ways to declare an ID:
+
+| Declaration | Notes |
+|-------------|-------|
+| `readonly partial record struct UserId;` | The usual choice. No allocation, and `default` is the empty ID |
+| `readonly partial struct UserId { }` | A plain struct. The generator writes the equality members |
+| `sealed partial record UserId;` | A record class. The compiler writes equality |
+| `sealed partial class UserId { }` | A plain class. The generator writes equality |
+
+- The type must be `partial`. A class must also be `sealed` (TID008), because the generated members are not virtual.
+- Write `readonly partial`, not `partial readonly`. C# requires `partial` to come immediately before `struct`, `class` or `record`, and the other order fails with CS0267.
+- A plain `struct` or `class` written with a semicolon (`partial struct Foo;`) needs C# 12. On older language versions write `partial struct Foo { }`.
+- A record class needs C# 9, and a record struct needs C# 10. Plain types need C# 8.
 - Both attribute arguments are optional.
 
 ```csharp
@@ -53,11 +63,21 @@ Full rules are in [spec/id-formats.md](spec/id-formats.md).
 | `ToString()` | The prefix followed by the value |
 | `Value` | The raw `Guid` or `string`, without the prefix |
 | `Prefix` | The prefix, as a `const string` |
-| `IsEmpty`, `Empty` | `default` is "no ID": all zeros |
+| `IsEmpty`, `Empty` | The all-zero ID, which stands for "no ID". For a struct that is `default`. For a class it is the shared `Empty` instance |
 | `==`, `!=`, `Equals`, `GetHashCode` | Value equality |
 | `<`, `>`, `<=`, `>=`, `CompareTo` | Ordering. UUIDv7 and ULID order by creation time |
 | `new T(Guid)` or `new T(string)` | Wrap an existing value |
 | `IParsable<T>` | When the target is .NET 7 or later and the language version is C# 11 or later |
+
+### Classes and null
+
+A class ID can be `null`, and `null` is not the empty ID. `Empty` is a real value (all zeros) that you can save and parse. `null` means there is no ID object.
+
+- `==` and `!=` are null-safe. `id.Equals(null)` is `false`.
+- `CompareTo(null)` is 1, so `null` sorts before every ID, and the comparison operators agree.
+- `TryParse` sets its `out` parameter to `null` when it returns `false`.
+- JSON `null` reads as `null`, and `null` is written as JSON `null`.
+- With nullable reference types on, declare an ID that may be absent as `UserId?`, and one that may not as `UserId`.
 
 ## JSON
 
@@ -71,17 +91,20 @@ The generator puts `[JsonConverter(typeof(TypedIdJsonConverter<T>))]` on the ID,
 
 ### System.Text.Json source generation
 
-The `System.Text.Json` source generator cannot see code that another generator writes, so it does not know about the converter attribute. Without help it writes each ID as `{}`. List the converters on the context:
+The `System.Text.Json` source generator runs on your code as you wrote it, before this generator adds anything. So it never sees the `[JsonConverter]` attribute that TypedIds writes, and it plans for the ID as if it were an ordinary type. For a struct that means each ID is written as `{}`. For a class it means the generated context tries to call a constructor the ID does not have, and the build fails with CS7036.
+
+The fix is the same for every kind of ID: write `[JsonConverter]` on the ID yourself. TypedIds notices it and does not add a second one.
 
 ```csharp
-[JsonSourceGenerationOptions(Converters = new[]
-{
-    typeof(TypedIdJsonConverter<UserId>),
-    typeof(TypedIdJsonConverter<OrderId>),
-})]
+[TypedId("usr_")]
+[JsonConverter(typeof(TypedIdJsonConverter<UserId>))]
+public sealed partial class UserId;
+
 [JsonSerializable(typeof(Order))]
 internal partial class AppJsonContext : JsonSerializerContext;
 ```
+
+For a struct ID there is a second way: list the converters on the context with `[JsonSourceGenerationOptions(Converters = ...)]`. That does not work for a class.
 
 ## ASP.NET Core
 
@@ -129,6 +152,18 @@ db.Add(new User { Name = "Ada" });   // Id is filled in
 
 Explicit configuration wins: `ValueGeneratedNever()` turns generation off for one key, and `options.GenerateKeys = false` turns it off everywhere. Composite keys and keys that are also foreign keys are never generated.
 
+For a class ID, EF Core treats `null` as "not set", so initialise the property with `= null!` and let EF Core fill it in:
+
+```csharp
+public class Customer
+{
+    public CustomerId Id { get; set; } = null!;
+    public CustomerId? ReferredById { get; set; }
+}
+```
+
+`CustomerId.Empty` is a value like any other. A customer saved with `Id = CustomerId.Empty` keeps the all-zero ID. With key generation off, a class key left `null` cannot be tracked, and EF Core throws.
+
 ### Your own service provider
 
 If you pass your own internal service provider with `UseInternalServiceProvider`, register the services on it instead:
@@ -144,10 +179,11 @@ new ServiceCollection().AddEntityFrameworkSqlite().AddEntityFrameworkTypedIds();
 | TID001 | The type is not `partial` |
 | TID002 | A containing type is not `partial` |
 | TID003 | The type, or a type containing it, is generic |
-| TID004 | A `record struct` declares a parameter list. Remove it |
+| TID004 | A record declares a parameter list. Remove it |
 | TID005 | The prefix has characters that are not allowed, or is over 64 characters |
 | TID006 | The backing type is not a `BackingTypes` value |
 | TID007 | The project's language version is older than C# 8 |
+| TID008 | A class is not `sealed`, or is `static`. Add `sealed` |
 
 ## Limits
 

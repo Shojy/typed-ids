@@ -15,6 +15,7 @@ Strongly typed IDs for .NET, written as a Roslyn source generator.
 |-----|-------|
 | [0001](decisions/0001-generator-is-a-separate-project.md) | The generator is a third project |
 | [0002](decisions/0002-id-text-formats.md) | ID text formats and backing types |
-| [0003](decisions/0003-witness-pattern.md) | Generic code reaches generated code through a witness, not static abstract members |
+| [0003](decisions/0003-witness-pattern.md) | Generic code reaches generated code through a witness, not static abstract members (superseded by 0006) |
 | [0004](decisions/0004-efcore-integration.md) | EF Core integration |
 | [0005](decisions/0005-target-frameworks.md) | Target frameworks and how they are tested |
+| [0006](decisions/0006-reference-type-ids.md) | Typed IDs as classes and record classes |

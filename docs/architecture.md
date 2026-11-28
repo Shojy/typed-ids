@@ -14,7 +14,7 @@ See [ADR 0001](decisions/0001-generator-is-a-separate-project.md) for why the ge
 
 ```mermaid
 flowchart LR
-    A["Your partial struct<br/>[TypedId(...)]"] --> G["TypedIds.Generator<br/>(analyzer)"]
+    A["Your partial struct or<br/>sealed class<br/>[TypedId(...)]"] --> G["TypedIds.Generator<br/>(analyzer)"]
     G --> P["Generated half:<br/>Value, New, Parse, ToString,<br/>equality, ordering"]
     P --> S["TypedIdSupport<br/>generation and text codecs"]
     P --> J["TypedIdJsonConverter&lt;T&gt;"]
@@ -44,11 +44,16 @@ The test suite compiles the output as C# 8, and compiles real projects for `nets
 
 ## Reaching generated code from generic code
 
-Generic infrastructure needs to create and parse IDs without knowing the type. `static abstract` members would do it, but `netstandard2.0` has none. `ITypedId<TSelf>` instead has two instance members that ignore their state, and generic code calls them on `default(TSelf)`. See [ADR 0003](decisions/0003-witness-pattern.md).
+Generic infrastructure needs to create and parse IDs without knowing the type. `static abstract` members would do it, but `netstandard2.0` has none. `ITypedId<TSelf>` instead has two instance members that ignore their state, and generic code calls them on a *witness* from `TypedIdSupport.GetWitness<T>()`.
+
+- A struct is its own witness: `default`.
+- A class registers its `Empty` instance as the witness from a static initialiser. `GetWitness` runs that initialiser if it has not run yet.
+
+See [ADR 0003](decisions/0003-witness-pattern.md) for why a witness, and [ADR 0006](decisions/0006-reference-type-ids.md) for how it is obtained.
 
 ## EF Core
 
-EF Core only discovers a property of a custom struct type, such as a foreign key, if it already knows how to map the type. So the integration works at the type-mapping level rather than per property:
+EF Core only discovers a property of a custom type, such as a foreign key, if it already knows how to map the type. So the integration works at the type-mapping level rather than per property:
 
 1. `UseTypedIds()` adds an options extension that registers services in EF's internal provider.
 2. `TypedIdValueConverterSelector` decorates the registered `IValueConverterSelector`. For a typed ID it offers the raw-value converter and the prefixed-string converter, with the configured one first. Everything else goes to the original selector.
@@ -58,6 +63,6 @@ See [ADR 0004](decisions/0004-efcore-integration.md).
 
 ## Known limits
 
-- The `System.Text.Json` source generator cannot see the converter attribute written by this generator. Converters must be listed on the context. See [usage.md](usage.md).
+- The `System.Text.Json` source generator cannot see the converter attribute written by this generator. An ID used in a source-generated context carries `[JsonConverter]` itself, and for a class this is required. See [usage.md](usage.md) and [ADR 0006](decisions/0006-reference-type-ids.md).
 - Generic typed IDs are not supported.
 - Only SQLite has been tested with EF Core.

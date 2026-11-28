@@ -1,6 +1,6 @@
 # TypedIds
 
-Strongly typed IDs generated from an attribute.
+Strongly typed IDs generated from an attribute, as a struct, record struct, sealed class or sealed record.
 
 ```csharp
 using TypedIds;
