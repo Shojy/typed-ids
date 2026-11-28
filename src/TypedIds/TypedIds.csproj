@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TypedIds.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Builds the generator first. It is packed as an analyzer, not referenced as a library. -->
     <ProjectReference Include="..\TypedIds.Generator\TypedIds.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="..\TypedIds.Generator\bin\$(Configuration)\netstandard2.0\TypedIds.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
