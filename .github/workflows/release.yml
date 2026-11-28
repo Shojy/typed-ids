@@ -133,17 +133,38 @@ jobs:
           if (-not $id) { throw 'The draft release was created but could not be found.' }
           Add-Content $env:GITHUB_OUTPUT "id=$id"
 
+      # Packing takes a while. If another pull request has been merged since, this run steps aside: the run for that
+      # commit starts from the same last tag, so it releases these changes too. The check is made just before
+      # anything is published, so the gap that is left is a matter of seconds.
+      - name: Check main has not moved
+        id: current
+        if: steps.plan.outputs.release == 'true'
+        shell: pwsh
+        env:
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git fetch --quiet --no-tags origin main
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch main.' }
+          $tip = (git rev-parse origin/main).Trim()
+          $current = $tip -eq $env:GITHUB_SHA
+          if (-not $current) {
+            Write-Host "::notice title=Release postponed::main has moved on to $($tip.Substring(0, 7)) while this run was packing. The run for that commit releases these changes too."
+            gh api --method DELETE "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | Out-Null
+          }
+          Add-Content $env:GITHUB_OUTPUT "current=$($current.ToString().ToLowerInvariant())"
+
       # The key lasts an hour, so it is requested just before it is used.
       - name: Log in to NuGet (trusted publishing)
         id: nuget-login
-        if: steps.plan.outputs.release == 'true'
+        if: steps.plan.outputs.release == 'true' && steps.current.outputs.current == 'true'
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
 
       # --skip-duplicate makes a rerun safe: a version that is already on nuget.org is left alone.
       - name: Publish to NuGet
-        if: steps.plan.outputs.release == 'true'
+        if: steps.plan.outputs.release == 'true' && steps.current.outputs.current == 'true'
         run: >
           dotnet nuget push "dist/*.nupkg"
           --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
@@ -152,7 +173,7 @@ jobs:
 
       # Only now, with the packages published, does the repository learn the new version.
       - name: Stamp the version and tag it
-        if: steps.plan.outputs.release == 'true'
+        if: steps.plan.outputs.release == 'true' && steps.current.outputs.current == 'true'
         shell: pwsh
         env:
           VERSION: ${{ steps.plan.outputs.version }}
@@ -186,7 +207,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not push the version commit and the tag to main.' }
 
       - name: Publish the GitHub release
-        if: steps.plan.outputs.release == 'true'
+        if: steps.plan.outputs.release == 'true' && steps.current.outputs.current == 'true'
         shell: pwsh
         env:
           RELEASE_ID: ${{ steps.draft.outputs.id }}
@@ -196,7 +217,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }
 
       - name: Summarise
-        if: steps.plan.outputs.release == 'true'
+        if: steps.plan.outputs.release == 'true' && steps.current.outputs.current == 'true'
         shell: pwsh
         env:
           VERSION: ${{ steps.plan.outputs.version }}
