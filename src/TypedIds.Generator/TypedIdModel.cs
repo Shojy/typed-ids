@@ -9,6 +9,15 @@ internal enum Backing
     NanoId = 3,
 }
 
+/// <summary>The four declarations a typed ID can be written as.</summary>
+internal enum TypedIdKind
+{
+    Struct,
+    RecordStruct,
+    Class,
+    RecordClass,
+}
+
 /// <summary>A type the typed ID is nested inside, so the generated part can be wrapped in matching declarations.</summary>
 internal sealed record ContainerInfo(string Keyword, string Name);
 
@@ -21,7 +30,7 @@ internal sealed record TypedIdModel(
     EquatableArray<ContainerInfo> Containers,
     string Name,
     string FullyQualifiedName,
-    bool IsRecord,
+    TypedIdKind Kind,
     bool IsReadOnly,
     string Prefix,
     Backing Backing,

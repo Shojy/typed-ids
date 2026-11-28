@@ -162,16 +162,66 @@ public class DiagnosticTests
     }
 
     [Fact]
-    public void A_class_is_left_to_the_compiler_to_reject()
+    public void An_interface_is_left_to_the_compiler_to_reject()
     {
         var run = GeneratorHarness.Run("""
             using TypedIds;
-            [TypedId] public partial class NotAStruct;
+            [TypedId] public partial interface NotAnId;
             """);
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.Sources);
-        Assert.Contains("CS0592", run.ProblemIds); // the attribute is only valid on structs
+        Assert.Contains("CS0592", run.ProblemIds); // the attribute is only valid on structs and classes
+    }
+
+    [Theory]
+    [InlineData("public partial class Open;")]
+    [InlineData("public partial record Open;")]
+    [InlineData("public abstract partial class Open;")]
+    [InlineData("public static partial class Open;")]
+    public void TID008_a_class_that_is_not_sealed(string declaration)
+    {
+        var run = GeneratorHarness.Run("using TypedIds;\n[TypedId] " + declaration);
+
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics, d => d.Id == "TID008");
+        Assert.Contains("Open", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Empty(run.Sources);
+    }
+
+    [Fact]
+    public void A_sealed_class_needs_no_diagnostic()
+    {
+        var run = GeneratorHarness.Run("""
+            using TypedIds;
+            [TypedId] public sealed partial class Closed;
+            """);
+
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Single(run.Sources);
+    }
+
+    [Fact]
+    public void TID004_also_applies_to_a_record_class_with_a_parameter_list()
+    {
+        var run = GeneratorHarness.Run("""
+            using TypedIds;
+            [TypedId] public sealed partial record UserId(System.Guid Value);
+            """);
+
+        Assert.Contains("TID004", run.GeneratorDiagnostics.Select(d => d.Id));
+        Assert.Empty(run.Sources);
+    }
+
+    [Fact]
+    public void A_class_that_is_not_partial_gets_TID001_like_a_struct()
+    {
+        var run = GeneratorHarness.Run("""
+            using TypedIds;
+            [TypedId] public sealed class Closed;
+            """);
+
+        Assert.Contains("TID001", run.GeneratorDiagnostics.Select(d => d.Id));
+        Assert.Empty(run.Sources);
     }
 
     [Fact]

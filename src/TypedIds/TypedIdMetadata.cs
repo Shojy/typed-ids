@@ -26,7 +26,7 @@ public sealed class TypedIdMetadata
         };
     }
 
-    /// <summary>The typed ID struct.</summary>
+    /// <summary>The typed ID type: a struct, or a sealed class.</summary>
     public Type IdType { get; }
 
     /// <summary>The prefix written in front of the ID. Empty when there is none.</summary>
@@ -66,15 +66,10 @@ public sealed class TypedIdMetadata
     /// <summary>Returns the metadata for a typed ID type, and throws when the type is not a generated typed ID.</summary>
     /// <param name="type">The type to inspect.</param>
     public static TypedIdMetadata Get(Type type)
-        => Find(type) ?? throw new ArgumentException($"'{type}' is not a typed ID. Put [TypedId] on a partial struct.", nameof(type));
+        => Find(type) ?? throw new ArgumentException($"'{type}' is not a typed ID. Put [TypedId] on a partial struct or sealed class.", nameof(type));
 
     private static TypedIdMetadata? Create(Type type)
     {
-        if (!type.IsValueType)
-        {
-            return null;
-        }
-
         var attribute = type.GetCustomAttribute<TypedIdAttribute>(inherit: false);
         if (attribute is null)
         {

@@ -55,8 +55,15 @@ internal static class Emitter
         var self = m.FullyQualifiedName;
         var isGuid = m.Backing != Backing.NanoId;
         var valueType = isGuid ? "global::System.Guid" : "string";
-        var ro = m.IsReadOnly ? string.Empty : "readonly ";
+        var isClass = m.Kind == TypedIdKind.Class || m.Kind == TypedIdKind.RecordClass;
+        var isRecord = m.Kind == TypedIdKind.RecordStruct || m.Kind == TypedIdKind.RecordClass;
+
+        // Members of a struct that is not readonly are marked readonly. A class has no such modifier.
+        var ro = isClass || m.IsReadOnly ? string.Empty : "readonly ";
         var notNull = m.EmitNotNullWhen ? "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] " : string.Empty;
+
+        // A class can be null, so everything that may hold or return "no ID" says so.
+        var maybe = isClass ? "?" : string.Empty;
 
         var interfaces = new StringBuilder();
         interfaces.Append("global::TypedIds.ITypedId<").Append(self).Append(", ").Append(valueType).Append(">, ");
@@ -74,7 +81,7 @@ internal static class Emitter
             w.Line("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::TypedIds.Json.TypedIdJsonConverter<" + self + ">))]");
         }
 
-        w.Line("partial " + (m.IsRecord ? "record struct " : "struct ") + m.Name + " : " + interfaces);
+        w.Line("partial " + DeclarationKeyword(m.Kind) + m.Name + " : " + interfaces);
         w.Open();
 
         // ---- State and construction -------------------------------------------------------------------------------
@@ -109,8 +116,18 @@ internal static class Emitter
         w.Line("/// <summary>True for <c>default</c>, which stands for \"no ID\".</summary>");
         w.Line("public " + ro + "bool IsEmpty => " + (isGuid ? "_value == global::System.Guid.Empty" : "Value == " + Support + ".EmptyNanoId") + ";");
         w.Line();
-        w.Line("/// <summary>The ID that stands for \"no ID\". The same as <c>default</c>.</summary>");
-        w.Line("public static " + self + " Empty => default;");
+        if (isClass)
+        {
+            // Registering the instance is what lets generic code (JSON, EF Core) call the witness members. See ITypedId<TSelf>.
+            w.Line("/// <summary>The all-zero ID. A class has no <c>default</c> instance, so this is the value that stands for \"no ID\".</summary>");
+            w.Line("public static readonly " + self + " Empty = " + Support + ".RegisterWitness(new " + self + "("
+                + (isGuid ? "global::System.Guid.Empty" : Support + ".EmptyNanoId") + "));");
+        }
+        else
+        {
+            w.Line("/// <summary>The ID that stands for \"no ID\". The same as <c>default</c>.</summary>");
+            w.Line("public static " + self + " Empty => default;");
+        }
         w.Line();
         w.Line("/// <summary>Creates a new ID.</summary>");
         w.Line("public static " + self + " New() => new " + self + "(" + Support + "." + NewMethod(m.Backing) + "());");
@@ -126,7 +143,7 @@ internal static class Emitter
         w.Close();
         w.Line("if (TryParse(s, out var result))");
         w.Open();
-        w.Line("return result;");
+        w.Line(isClass ? "return result!;" : "return result;");
         w.Close();
         w.Line("throw new global::System.FormatException(\"'\" + s + \"' is not a valid " + m.Name + ". Expected \" + "
             + Literal(m.Prefix.Length > 0 ? "the prefix '" + m.Prefix + "' followed by " : string.Empty) + " + " + Literal(Expectation(m.Backing)) + " + \".\");");
@@ -134,14 +151,14 @@ internal static class Emitter
 
         w.Line();
         w.Line("/// <summary>Reads an ID without throwing. Returns <see langword=\"false\"/> when the text is not one.</summary>");
-        w.Line("public static bool TryParse(" + notNull + "string? s, out " + self + " result)");
+        w.Line("public static bool TryParse(" + notNull + "string? s, " + (isClass ? notNull : string.Empty) + "out " + self + maybe + " result)");
         w.Open();
         w.Line("if (" + Support + "." + TryParseMethod(m.Backing) + "(s, Prefix, out var value))");
         w.Open();
         w.Line("result = new " + self + "(value);");
         w.Line("return true;");
         w.Close();
-        w.Line("result = default;");
+        w.Line(isClass ? "result = null;" : "result = default;");
         w.Line("return false;");
         w.Close();
 
@@ -152,7 +169,24 @@ internal static class Emitter
             w.Line();
             w.Line("static " + self + " global::System.IParsable<" + self + ">.Parse(string s, global::System.IFormatProvider? provider) => Parse(s);");
             w.Line();
-            w.Line("static bool global::System.IParsable<" + self + ">.TryParse(" + notNull + "string? s, global::System.IFormatProvider? provider, out " + self + " result) => TryParse(s, out result);");
+            if (isClass)
+            {
+                // IParsable<T> declares the out parameter [MaybeNullWhen(false)], and the signature has to match it.
+                w.Line("static bool global::System.IParsable<" + self + ">.TryParse(" + notNull + "string? s, global::System.IFormatProvider? provider, [global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out " + self + " result)");
+                w.Open();
+                w.Line("if (TryParse(s, out var parsed))");
+                w.Open();
+                w.Line("result = parsed;");
+                w.Line("return true;");
+                w.Close();
+                w.Line("result = default;");
+                w.Line("return false;");
+                w.Close();
+            }
+            else
+            {
+                w.Line("static bool global::System.IParsable<" + self + ">.TryParse(" + notNull + "string? s, global::System.IFormatProvider? provider, out " + self + " result) => TryParse(s, out result);");
+            }
         }
 
         // ---- Text ---------------------------------------------------------------------------------------------------
@@ -161,28 +195,51 @@ internal static class Emitter
         w.Line("public " + ro + "override string ToString() => " + FormatExpression(m.Backing) + ";");
 
         // ---- Equality -----------------------------------------------------------------------------------------------
-        w.Line();
-        w.Line("public " + ro + "bool Equals(" + self + " other) => "
-            + (isGuid ? "_value == other._value" : "string.Equals(Value, other.Value, global::System.StringComparison.Ordinal)") + ";");
-        w.Line();
-        w.Line("public " + ro + "override int GetHashCode() => " + (isGuid ? "_value.GetHashCode()" : "Value.GetHashCode()") + ";");
+        var valuesEqual = isGuid
+            ? "_value == other._value"
+            : "string.Equals(Value, other.Value, global::System.StringComparison.Ordinal)";
 
-        if (!m.IsRecord)
+        if (m.Kind == TypedIdKind.RecordClass)
         {
-            // Record structs write these themselves, from Equals(T).
+            // A sealed record class gets equality, GetHashCode and the operators from the compiler, over the one field.
+        }
+        else if (isClass)
+        {
             w.Line();
-            w.Line("public " + ro + "override bool Equals(object? obj) => obj is " + self + " other && Equals(other);");
+            w.Line("public bool Equals(" + self + "? other) => !(other is null) && (ReferenceEquals(this, other) || " + valuesEqual + ");");
             w.Line();
-            w.Line("public static bool operator ==(" + self + " left, " + self + " right) => left.Equals(right);");
+            w.Line("public override bool Equals(object? obj) => Equals(obj as " + self + ");");
             w.Line();
-            w.Line("public static bool operator !=(" + self + " left, " + self + " right) => !left.Equals(right);");
+            w.Line("public override int GetHashCode() => " + (isGuid ? "_value.GetHashCode()" : "Value.GetHashCode()") + ";");
+            w.Line();
+            w.Line("public static bool operator ==(" + self + "? left, " + self + "? right) => left is null ? right is null : left.Equals(right);");
+            w.Line();
+            w.Line("public static bool operator !=(" + self + "? left, " + self + "? right) => !(left == right);");
+        }
+        else
+        {
+            w.Line();
+            w.Line("public " + ro + "bool Equals(" + self + " other) => " + valuesEqual + ";");
+            w.Line();
+            w.Line("public " + ro + "override int GetHashCode() => " + (isGuid ? "_value.GetHashCode()" : "Value.GetHashCode()") + ";");
+
+            if (!isRecord)
+            {
+                // Record structs write these themselves, from Equals(T).
+                w.Line();
+                w.Line("public " + ro + "override bool Equals(object? obj) => obj is " + self + " other && Equals(other);");
+                w.Line();
+                w.Line("public static bool operator ==(" + self + " left, " + self + " right) => left.Equals(right);");
+                w.Line();
+                w.Line("public static bool operator !=(" + self + " left, " + self + " right) => !left.Equals(right);");
+            }
         }
 
         // ---- Ordering -----------------------------------------------------------------------------------------------
+        var compareValues = isGuid ? Support + ".Compare(_value, other._value)" : Support + ".CompareNanoIds(Value, other.Value)";
         w.Line();
-        w.Line("/// <summary>Orders IDs by their value. UUIDv7 and ULID values are ordered by creation time.</summary>");
-        w.Line("public " + ro + "int CompareTo(" + self + " other) => "
-            + (isGuid ? Support + ".Compare(_value, other._value)" : Support + ".CompareNanoIds(Value, other.Value)") + ";");
+        w.Line("/// <summary>Orders IDs by their value. UUIDv7 and ULID values are ordered by creation time." + (isClass ? " <see langword=\"null\"/> sorts first." : string.Empty) + "</summary>");
+        w.Line("public " + ro + "int CompareTo(" + self + maybe + " other) => " + (isClass ? "other is null ? 1 : " : string.Empty) + compareValues + ";");
         w.Line();
         w.Line("int global::System.IComparable.CompareTo(object? obj)");
         w.Open();
@@ -196,23 +253,38 @@ internal static class Emitter
         w.Close();
         w.Line("throw new global::System.ArgumentException(\"Object must be of type " + m.Name + ".\", nameof(obj));");
         w.Close();
+
+        // For a class, either side may be null, and null sorts before everything else.
         w.Line();
-        w.Line("public static bool operator <(" + self + " left, " + self + " right) => left.CompareTo(right) < 0;");
+        w.Line("public static bool operator <(" + self + maybe + " left, " + self + maybe + " right) => "
+            + (isClass ? "left is null ? right is object : left.CompareTo(right) < 0" : "left.CompareTo(right) < 0") + ";");
         w.Line();
-        w.Line("public static bool operator >(" + self + " left, " + self + " right) => left.CompareTo(right) > 0;");
+        w.Line("public static bool operator >(" + self + maybe + " left, " + self + maybe + " right) => "
+            + (isClass ? "left is object && left.CompareTo(right) > 0" : "left.CompareTo(right) > 0") + ";");
         w.Line();
-        w.Line("public static bool operator <=(" + self + " left, " + self + " right) => left.CompareTo(right) <= 0;");
+        w.Line("public static bool operator <=(" + self + maybe + " left, " + self + maybe + " right) => "
+            + (isClass ? "left is null || left.CompareTo(right) <= 0" : "left.CompareTo(right) <= 0") + ";");
         w.Line();
-        w.Line("public static bool operator >=(" + self + " left, " + self + " right) => left.CompareTo(right) >= 0;");
+        w.Line("public static bool operator >=(" + self + maybe + " left, " + self + maybe + " right) => "
+            + (isClass ? "left is null ? right is null : left.CompareTo(right) >= 0" : "left.CompareTo(right) >= 0") + ";");
 
         // ---- Witness members for the generic converters (see ITypedId<TSelf>) ----------------------------------------
         w.Line();
         w.Line(self + " global::TypedIds.ITypedId<" + self + ">.NewId() => New();");
         w.Line();
-        w.Line("bool global::TypedIds.ITypedId<" + self + ">.TryParseId(string? text, out " + self + " id) => TryParse(text, out id);");
+        w.Line("bool global::TypedIds.ITypedId<" + self + ">.TryParseId(string? text, out " + self + maybe + " id) => TryParse(text, out id);");
 
         w.Close();
     }
+
+    private static string DeclarationKeyword(TypedIdKind kind)
+        => kind switch
+        {
+            TypedIdKind.RecordStruct => "record struct ",
+            TypedIdKind.Class => "class ",
+            TypedIdKind.RecordClass => "record ",
+            _ => "struct ",
+        };
 
     private static string NewMethod(Backing backing)
         => backing switch

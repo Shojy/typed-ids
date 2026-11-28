@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace TypedIds.Internal;
 
@@ -17,6 +18,57 @@ public static class TypedIdSupport
     public static readonly string EmptyNanoId = new string('0', NanoIdGenerator.Length);
 
     private const string HexDigits = "0123456789abcdef";
+
+    // ---- Witnesses ----------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Records the instance generic code may call the witness members on, and returns it. A generated class calls
+    /// this from the initialiser of its <c>Empty</c> field. Structs do not need it, because <c>default</c> serves.
+    /// </summary>
+    /// <typeparam name="TId">The typed ID class.</typeparam>
+    /// <param name="instance">An instance of the class. Its state is never read.</param>
+    public static TId RegisterWitness<TId>(TId instance)
+        where TId : class, ITypedId<TId>
+    {
+        WitnessHolder<TId>.Instance = instance;
+        return instance;
+    }
+
+    /// <summary>
+    /// The witness to call <see cref="ITypedId{TSelf}"/> members on: <c>default</c> for a struct, and the registered
+    /// <c>Empty</c> instance for a class. It is returned as the interface, and cached, so a struct is boxed once.
+    /// </summary>
+    /// <remarks>
+    /// <typeparamref name="TId"/> carries no constraint on purpose. The <c>System.Text.Json</c> source generator sees the
+    /// ID before this generator has written its half, so a converter constrained to <c>ITypedId</c> would look invalid
+    /// to it, and it would then try to build the class with a parameterless constructor that does not exist.
+    /// </remarks>
+    /// <typeparam name="TId">The typed ID.</typeparam>
+    public static ITypedId<TId> GetWitness<TId>()
+    {
+        var witness = WitnessHolder<TId>.Instance;
+        if (witness is not null)
+        {
+            return witness;
+        }
+
+        if (typeof(TId).IsValueType)
+        {
+            witness = (ITypedId<TId>)(object)default(TId)!;
+            WitnessHolder<TId>.Instance = witness;
+            return witness;
+        }
+
+        // The class registers itself in a static initialiser. Make sure it has run before looking.
+        RuntimeHelpers.RunClassConstructor(typeof(TId).TypeHandle);
+        return WitnessHolder<TId>.Instance ?? throw new InvalidOperationException(
+            $"{typeof(TId)} is a class that implements ITypedId but did not register itself. Declare typed ID classes with [TypedId] so the generator writes them.");
+    }
+
+    private static class WitnessHolder<TId>
+    {
+        public static ITypedId<TId>? Instance;
+    }
 
     // ---- Generation -------------------------------------------------------------------------------------------
 

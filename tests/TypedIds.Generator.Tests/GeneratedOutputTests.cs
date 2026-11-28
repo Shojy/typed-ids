@@ -13,6 +13,14 @@ public class GeneratedOutputTests
     [InlineData("readonly partial struct", "BackingTypes.NanoID")]
     [InlineData("partial struct", "BackingTypes.ULID")]
     [InlineData("partial record struct", "BackingTypes.UUIDv4")]
+    [InlineData("sealed partial class", "BackingTypes.UUIDv7")]
+    [InlineData("sealed partial class", "BackingTypes.UUIDv4")]
+    [InlineData("sealed partial class", "BackingTypes.ULID")]
+    [InlineData("sealed partial class", "BackingTypes.NanoID")]
+    [InlineData("sealed partial record", "BackingTypes.UUIDv7")]
+    [InlineData("sealed partial record", "BackingTypes.UUIDv4")]
+    [InlineData("sealed partial record", "BackingTypes.ULID")]
+    [InlineData("sealed partial record", "BackingTypes.NanoID")]
     public void Every_combination_compiles_without_warnings(string declaration, string backing)
     {
         var run = GeneratorHarness.Run($$"""
@@ -182,7 +190,7 @@ public class GeneratedOutputTests
     [Fact]
     public void Output_does_not_use_syntax_newer_than_csharp_8()
     {
-        // Every backing and both struct kinds, compiled as C# 8. A newer construct anywhere would fail here.
+        // Every backing and structs and sealed classes, compiled as C# 8. A newer construct anywhere would fail here.
         // Bodies are written { } because a semicolon-bodied struct declaration is itself a C# 12 feature.
         var run = GeneratorHarness.Run("""
             using TypedIds;
@@ -190,10 +198,13 @@ public class GeneratedOutputTests
             [TypedId("b_", BackingTypes.UUIDv4)] public partial struct B { }
             [TypedId("c_", BackingTypes.ULID)] public readonly partial struct C { }
             [TypedId("d_", BackingTypes.NanoID)] public partial struct D { }
+            [TypedId("e_", BackingTypes.UUIDv7)] public sealed partial class E { }
+            [TypedId("f_", BackingTypes.ULID)] public sealed partial class F { }
+            [TypedId("g_", BackingTypes.NanoID)] public sealed partial class G { }
             """, LanguageVersion.CSharp8);
 
         Assert.Empty(run.Problems);
-        Assert.Equal(4, run.Sources.Length);
+        Assert.Equal(7, run.Sources.Length);
     }
 
     [Fact]

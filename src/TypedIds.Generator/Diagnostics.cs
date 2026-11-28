@@ -65,6 +65,14 @@ internal static class Descriptors
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor ClassMustBeSealed = new(
+        "TID008",
+        "Typed ID class must be sealed",
+        "'{0}' must be a sealed class that is not static. Add the 'sealed' modifier: typed IDs cannot be inherited.",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     private static readonly Dictionary<string, DiagnosticDescriptor> ById = new()
     {
         [MustBePartial.Id] = MustBePartial,
@@ -74,6 +82,7 @@ internal static class Descriptors
         [InvalidPrefix.Id] = InvalidPrefix,
         [UnknownBackingType.Id] = UnknownBackingType,
         [LanguageVersionTooLow.Id] = LanguageVersionTooLow,
+        [ClassMustBeSealed.Id] = ClassMustBeSealed,
     };
 
     public static DiagnosticDescriptor Get(string id) => ById[id];

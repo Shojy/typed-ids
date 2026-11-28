@@ -3,16 +3,20 @@ using System;
 namespace TypedIds;
 
 /// <summary>
-/// Marks a <c>partial struct</c> or <c>partial record struct</c> as a typed ID. The source generator adds the
-/// value, generation, parsing, formatting, equality, ordering and <c>System.Text.Json</c> support.
+/// Marks a <c>partial struct</c>, <c>partial record struct</c>, <c>sealed partial class</c> or
+/// <c>sealed partial record</c> as a typed ID. The source generator adds the value, generation, parsing,
+/// formatting, equality, ordering and <c>System.Text.Json</c> support.
 /// </summary>
 /// <example>
 /// <code>
 /// [TypedId("usr_", BackingTypes.UUIDv7)]
 /// public readonly partial record struct UserId;
+///
+/// [TypedId("ord_")]
+/// public sealed partial record OrderId;
 /// </code>
 /// </example>
-[AttributeUsage(AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class TypedIdAttribute : Attribute
 {
     /// <summary>Creates the attribute with an optional prefix and backing type.</summary>

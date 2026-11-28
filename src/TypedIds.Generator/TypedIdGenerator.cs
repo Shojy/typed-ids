@@ -52,11 +52,13 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
             return null;
         }
 
-        // Classes and record classes are not valid targets. The attribute's AttributeUsage already reports that.
-        if (symbol.TypeKind != TypeKind.Struct)
+        // Interfaces and enums are not valid targets. The attribute's AttributeUsage already reports that.
+        if (symbol.TypeKind != TypeKind.Struct && symbol.TypeKind != TypeKind.Class)
         {
             return null;
         }
+
+        var isClass = symbol.TypeKind == TypeKind.Class;
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -72,6 +74,12 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
         if (syntax.TypeParameterList is not null)
         {
             diagnostics.Add(DiagnosticInfo.Create(Descriptors.MustNotBeGeneric, location, name));
+        }
+
+        // The generated members are not virtual, so a class that could be inherited from would be a trap.
+        if (isClass && (!symbol.IsSealed || symbol.IsStatic))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(Descriptors.ClassMustBeSealed, location, name));
         }
 
         if (syntax is RecordDeclarationSyntax { ParameterList: not null })
@@ -130,14 +138,21 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
             Containers: new EquatableArray<ContainerInfo>(containers.ToImmutable()),
             Name: syntax.Identifier.Text,
             FullyQualifiedName: symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-            IsRecord: syntax.IsKind(SyntaxKind.RecordStructDeclaration),
+            Kind: KindOf(syntax),
             IsReadOnly: symbol.IsReadOnly,
             Prefix: prefix,
             Backing: (Backing)backingValue,
             // Implementing IParsable<T> needs static abstract members, which arrived in C# 11 and .NET 7.
-            EmitParsable: languageVersion >= LanguageVersion.CSharp11 && IsAvailable(compilation, "System.IParsable`1"),
+            EmitParsable: languageVersion >= LanguageVersion.CSharp11
+                && IsAvailable(compilation, "System.IParsable`1")
+                && IsAvailable(compilation, "System.Diagnostics.CodeAnalysis.NotNullWhenAttribute")
+                && IsAvailable(compilation, "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute"),
+            // If the ID already carries [JsonConverter], the author wants it that way: the System.Text.Json source
+            // generator only sees attributes written in the author's own source, never ours. It cannot be applied twice.
             EmitJsonConverter: IsAvailable(compilation, "System.Text.Json.Serialization.JsonConverterAttribute")
-                && IsAvailable(compilation, "TypedIds.Json.TypedIdJsonConverter`1"),
+                && IsAvailable(compilation, "TypedIds.Json.TypedIdJsonConverter`1")
+                && !symbol.GetAttributes().Any(attribute
+                    => attribute.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonConverterAttribute"),
             EmitNotNullWhen: IsAvailable(compilation, "System.Diagnostics.CodeAnalysis.NotNullWhenAttribute"));
 
         return new ParseResult(model, diagnosticArray);
@@ -187,6 +202,15 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
         return prefix.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
             || c == '_' || c == '-' || c == '.' || c == ':');
     }
+
+    private static TypedIdKind KindOf(TypeDeclarationSyntax syntax)
+        => syntax.Kind() switch
+        {
+            SyntaxKind.RecordStructDeclaration => TypedIdKind.RecordStruct,
+            SyntaxKind.RecordDeclaration => TypedIdKind.RecordClass,
+            SyntaxKind.ClassDeclaration => TypedIdKind.Class,
+            _ => TypedIdKind.Struct,
+        };
 
     private static bool IsPartial(TypeDeclarationSyntax syntax)
         => syntax.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.PartialKeyword));
