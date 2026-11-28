@@ -67,7 +67,22 @@ Full rules are in [spec/id-formats.md](spec/id-formats.md).
 | `==`, `!=`, `Equals`, `GetHashCode` | Value equality |
 | `<`, `>`, `<=`, `>=`, `CompareTo` | Ordering. UUIDv7 and ULID order by creation time |
 | `new T(Guid)` or `new T(string)` | Wrap an existing value |
+| `FromGuid(Guid)`, `AsGuid()` | Convert to and from a plain `Guid`. UUID and ULID IDs only, not Nano ID |
 | `IParsable<T>` | When the target is .NET 7 or later and the language version is C# 11 or later |
+
+### Guids and other systems
+
+A UUIDv7, UUIDv4 or ULID ID is a `Guid` underneath, so it can be handed to a system that only knows `Guid`:
+
+```csharp
+Guid guid = userId.AsGuid();                 // the raw value, without the prefix
+UserId fromOutside = UserId.FromGuid(guid);  // wraps any Guid, whatever its version
+```
+
+- `FromGuid` wraps whatever it is given and does not check the version. A `UserId` is generated as UUIDv7, but an ID from another system can be any version. `Guid.Empty` gives the empty ID.
+- `AsGuid()` is the same as `Value`, under a name that says what it is for.
+- A ULID's `Guid` holds the ULID's 16 bytes in order, so its `ToString("N")` is the hex of the ULID, and it sorts the same way as the ULID text. That is not the byte order of `Guid.ToByteArray()`. A library that converts a ULID to a `Guid` by another rule will give a different `Guid` for the same ULID, so agree the rule with the other system before relying on it.
+- A Nano ID is a string and has no `Guid`, so it has neither method. Using `Value` gives the string.
 
 ### Classes and null
 
@@ -190,5 +205,6 @@ new ServiceCollection().AddEntityFrameworkSqlite().AddEntityFrameworkTypedIds();
 - Tested with SQLite only. The converters map to `Guid` and `string`, which every EF Core provider handles, but SQL Server, PostgreSQL and MySQL are untested.
 - On SQL Server, `uniqueidentifier` columns sort in their own byte order, so UUIDv7 and ULID values may not insert sequentially there. If clustered-index locality matters, measure it.
 - UUIDv7 and ULID values are strictly increasing within one process. Across processes they are ordered to the millisecond.
+- EF Core's SQLite provider stores a `Guid` as upper case text, and SQLite compares text case-sensitively. A row written by another system into a SQLite database has to use that form to be found by a query. A database with a real `Guid` column does not have this rule.
 - Newtonsoft.Json is not supported.
 - OpenAPI schema generation and Native AOT have not been tested.

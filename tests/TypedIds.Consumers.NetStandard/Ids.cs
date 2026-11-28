@@ -41,7 +41,7 @@ public static class Usage
         var customer = CustomerId.New();
         var parsed = CustomerId.Parse(customer.ToString());
         var ok = CustomerId.TryParse(customer.ToString(), out var tried);
-        var ordered = customer.CompareTo(parsed) + (customer < parsed ? 1 : 0) + (customer == tried ? 1 : 0) + (customer != tried ? 1 : 0);
+        var ordered = customer.CompareTo(parsed) + (customer < parsed ? 1 : 0) + (customer == tried ? 1 : 0) + (customer != tried ? 1 : 0) + (CustomerId.FromGuid(customer.AsGuid()) == customer ? 1 : 0) + (InvoiceId.FromGuid(InvoiceId.New().AsGuid()) is null ? 0 : 1);
         return $"{ok}{ordered}{customer.Value}{customer.IsEmpty}{CustomerId.Empty}{InvoiceId.New()}{CouponId.New().Value}{ShipmentId.Empty}";
     }
 
@@ -51,7 +51,7 @@ public static class Usage
         var user = UserId.New();
         var parsed = UserId.Parse(user.ToString());
         var ok = UserId.TryParse(user.ToString(), out var tried);
-        var ordered = user.CompareTo(parsed) + (user < parsed ? 1 : 0) + (user == tried ? 1 : 0);
+        var ordered = user.CompareTo(parsed) + (user < parsed ? 1 : 0) + (user == tried ? 1 : 0) + (UserId.FromGuid(user.AsGuid()) == user ? 1 : 0);
         var session = SessionId.New();
         return $"{ok}{ordered}{user.Value}{user.IsEmpty}{session.Value}{EventId.New()}{OrderId.Empty}{PlainStruct.New()}{MutableStruct.New()}{ClassUsage()}";
     }

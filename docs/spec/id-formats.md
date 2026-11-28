@@ -53,6 +53,19 @@ So UUIDv7 and ULID IDs sort in creation order, and sorting by `ToString()` with 
 
 A ULID is 128 bits, held in a `Guid` whose big-endian bytes are the ULID's bytes. Its hex text is therefore the hex of the ULID, and it sorts the same way. The `Guid` is not a valid UUID in the sense of RFC 9562, so do not hand it to code that inspects the version bits.
 
+## Converting to and from a Guid
+
+UUIDv7, UUIDv4 and ULID IDs have `FromGuid(Guid id)` and `AsGuid()`. A Nano ID has neither, because it has no `Guid`.
+
+| Operation | Result |
+|-----------|--------|
+| `FromGuid(g)` | An ID wrapping `g`. Nothing is checked, so any version is accepted and `Guid.Empty` gives the empty ID |
+| `AsGuid()` | The raw `Guid`, without the prefix. The same as `Value` |
+
+For a UUID the `Guid` is the usual one: `FromGuid(g).ToString()` is the prefix followed by `g.ToString("N")`.
+
+For a ULID the `Guid` holds the ULID's 16 bytes in order, most significant first. Its `ToString("N")` is therefore the hex of the ULID, and its first 12 hex digits are the 48-bit millisecond timestamp. This is a layout chosen so that text, bytes and creation order agree. It is not the byte order that `Guid.ToByteArray()` produces, so a system that converts a ULID to a `Guid` by a different rule will not get the same `Guid`.
+
 ## Empty values
 
 The all-zero ID is the "no ID" value. For a struct it is `default`. A class has no `default` instance, so it has a shared `Empty` instance, and `null` means there is no ID object at all. `Empty` is a real value that is saved, parsed and compared like any other, and it is never treated as unset.

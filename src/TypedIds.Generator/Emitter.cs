@@ -132,6 +132,22 @@ internal static class Emitter
         w.Line("/// <summary>Creates a new ID.</summary>");
         w.Line("public static " + self + " New() => new " + self + "(" + Support + "." + NewMethod(m.Backing) + "());");
 
+        // Only a Guid-backed ID has a Guid to hand over. A Nano ID has no meaningful Guid, so it gets no such members
+        // rather than ones that throw.
+        if (isGuid)
+        {
+            var ulidNote = m.Backing == Backing.Ulid
+                ? " For a ULID, the hex digits of the <see cref=\"global::System.Guid\"/> in its \"N\" format are the ULID's 16 bytes in order. That is not the byte order of <c>Guid.ToByteArray()</c>."
+                : string.Empty;
+
+            w.Line();
+            w.Line("/// <summary>Wraps a <see cref=\"global::System.Guid\"/> from another system. Any <see cref=\"global::System.Guid\"/> is accepted, whatever its version, and the value is not checked." + ulidNote + "</summary>");
+            w.Line("public static " + self + " FromGuid(global::System.Guid id) => new " + self + "(id);");
+            w.Line();
+            w.Line("/// <summary>The raw <see cref=\"global::System.Guid\"/>, without the prefix. The same as <see cref=\"Value\"/>." + ulidNote + "</summary>");
+            w.Line("public " + ro + "global::System.Guid AsGuid() => _value;");
+        }
+
         // ---- Parsing ------------------------------------------------------------------------------------------------
         w.Line();
         w.Line("/// <summary>Reads an ID written as <c>" + (m.Prefix.Length > 0 ? m.Prefix : string.Empty) + "</c> followed by the value. Throws <see cref=\"global::System.FormatException\"/> if it is not one.</summary>");
