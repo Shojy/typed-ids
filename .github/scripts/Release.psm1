@@ -8,8 +8,7 @@
     The rules are written up in docs/releasing.md. The short version:
 
       * Commits since the last v<major>.<minor>.<patch> tag are read as Conventional Commits.
-      * feat is a minor release, fix and perf are patch releases, and a breaking change is a major release
-        (a minor release while the major version is still 0).
+      * feat is a minor release, fix and perf are patch releases, and a breaking change is a major release.
       * Any other type, and any commit that is not a Conventional Commit, does not cause a release.
       * A "Release-As: x.y.z" footer on any commit sets the version outright.
 #>
@@ -154,13 +153,13 @@ function Get-NextVersion {
     .PARAMETER LastVersion
         The last released version as "major.minor.patch", or empty if nothing has been released.
     .PARAMETER InitialVersion
-        The first version ever released. Used whatever the commits are, so a project can start at 0.1.0.
+        The first version ever released. Used whatever the commits are, so the first release is always this version.
     #>
     [CmdletBinding()]
     param(
         [object[]]$Commits = @(),
         [string]$LastVersion,
-        [string]$InitialVersion = '0.1.0'
+        [string]$InitialVersion = '1.0.0'
     )
 
     # A call such as -Commits (Get-X) with nothing returned arrives as a single $null.
@@ -188,9 +187,6 @@ function Get-NextVersion {
     }
 
     $bump = if ($breaking.Count -gt 0) { 'major' } elseif ($sizes -contains 'minor') { 'minor' } else { 'patch' }
-
-    # Before 1.0.0 anything may change, so a breaking change is a minor release. Release-As moves to 1.0.0.
-    if ($bump -eq 'major' -and $last.Major -eq 0) { $bump = 'minor' }
 
     $next = switch ($bump) {
         'major' { [version]::new($last.Major + 1, 0, 0) }

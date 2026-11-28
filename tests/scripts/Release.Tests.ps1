@@ -103,11 +103,13 @@ Describe 'ConvertFrom-CommitMessage' {
 
 Describe 'Get-NextVersion' {
     It 'asks for <Expected> after <Last> when the commits are <Subjects>' -ForEach @(
-        # A first release is always the initial version, whatever the commits are.
-        @{ Last = ''; Subjects = @('feat: a'); Expected = '0.1.0'; Bump = 'initial' }
-        @{ Last = ''; Subjects = @('fix: a'); Expected = '0.1.0'; Bump = 'initial' }
-        @{ Last = ''; Subjects = @('feat!: a'); Expected = '0.1.0'; Bump = 'initial' }
-        # From 1.0.0 the usual rules apply.
+        # The first release is always 1.0.0, whatever the commits are.
+        @{ Last = ''; Subjects = @('feat: a'); Expected = '1.0.0'; Bump = 'initial' }
+        @{ Last = ''; Subjects = @('fix: a'); Expected = '1.0.0'; Bump = 'initial' }
+        @{ Last = ''; Subjects = @('feat!: a'); Expected = '1.0.0'; Bump = 'initial' }
+        # After that the usual rules apply.
+        @{ Last = '1.0.0'; Subjects = @('fix: a'); Expected = '1.0.1'; Bump = 'patch' }
+        @{ Last = '1.0.0'; Subjects = @('feat!: a'); Expected = '2.0.0'; Bump = 'major' }
         @{ Last = '1.2.3'; Subjects = @('fix: a'); Expected = '1.2.4'; Bump = 'patch' }
         @{ Last = '1.2.3'; Subjects = @('perf: a'); Expected = '1.2.4'; Bump = 'patch' }
         @{ Last = '1.2.3'; Subjects = @('feat: a'); Expected = '1.3.0'; Bump = 'minor' }
@@ -116,8 +118,8 @@ Describe 'Get-NextVersion' {
         @{ Last = '1.2.3'; Subjects = @('fix: a', 'feat: b', 'docs: c'); Expected = '1.3.0'; Bump = 'minor' }
         @{ Last = '1.2.3'; Subjects = @('fix: a', 'feat: b', 'refactor!: c'); Expected = '2.0.0'; Bump = 'major' }
         @{ Last = '1.9.9'; Subjects = @('feat: a'); Expected = '1.10.0'; Bump = 'minor' }
-        # Before 1.0.0 a breaking change is a minor release.
-        @{ Last = '0.4.1'; Subjects = @('feat!: a'); Expected = '0.5.0'; Bump = 'minor' }
+        # A last release below 1.0.0 (a tag made by hand) gets no special treatment: a breaking change is a major release.
+        @{ Last = '0.4.1'; Subjects = @('feat!: a'); Expected = '1.0.0'; Bump = 'major' }
         @{ Last = '0.4.1'; Subjects = @('feat: a'); Expected = '0.5.0'; Bump = 'minor' }
         @{ Last = '0.4.1'; Subjects = @('fix: a'); Expected = '0.4.2'; Bump = 'patch' }
     ) {
@@ -178,7 +180,7 @@ Describe 'Get-NextVersion' {
     }
 
     It 'uses the configured initial version' {
-        (Get-NextVersion -Commits (Get-Commits @('feat: a')) -InitialVersion '1.0.0').Version | Should -Be '1.0.0'
+        (Get-NextVersion -Commits (Get-Commits @('feat: a')) -InitialVersion '2.0.0').Version | Should -Be '2.0.0'
     }
 }
 
@@ -443,7 +445,7 @@ Describe 'plan-release.ps1' {
         Remove-Item Env:GITHUB_OUTPUT, Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
     }
 
-    It 'plans the first release as 0.1.0 and writes the notes' {
+    It 'plans the first release as 1.0.0 and writes the notes' {
         $repo = New-TestRepository
         Add-TestCommit $repo 'feat: first thing'
         Add-TestCommit $repo 'fix: second thing'
@@ -452,8 +454,8 @@ Describe 'plan-release.ps1' {
 
         $out = Get-ActionOutputs
         $out['release'] | Should -Be 'true'
-        $out['version'] | Should -Be '0.1.0'
-        $out['tag'] | Should -Be 'v0.1.0'
+        $out['version'] | Should -Be '1.0.0'
+        $out['tag'] | Should -Be 'v1.0.0'
         $out['previous-tag'] | Should -Be ''
         $out['bump'] | Should -Be 'initial'
         $notes = Get-Content (Join-Path $repo 'release-notes.md') -Raw
@@ -465,25 +467,25 @@ Describe 'plan-release.ps1' {
     It 'plans the next patch release from the last tag' {
         $repo = New-TestRepository
         Add-TestCommit $repo 'feat: first thing'
-        git -C $repo tag v0.1.0
+        git -C $repo tag v1.0.0
         Add-TestCommit $repo 'fix: a bug'
 
         & (Join-Path $script:Scripts 'plan-release.ps1') -RepositoryPath $repo -RepositoryUrl 'https://github.com/o/r'
 
         $out = Get-ActionOutputs
-        $out['version'] | Should -Be '0.1.1'
-        $out['previous-tag'] | Should -Be 'v0.1.0'
+        $out['version'] | Should -Be '1.0.1'
+        $out['previous-tag'] | Should -Be 'v1.0.0'
         $out['bump'] | Should -Be 'patch'
-        (Get-Content (Join-Path $repo 'release-notes.md') -Raw) | Should -Match ([regex]::Escape('compare/v0.1.0...v0.1.1'))
+        (Get-Content (Join-Path $repo 'release-notes.md') -Raw) | Should -Match ([regex]::Escape('compare/v1.0.0...v1.0.1'))
         (Get-Content (Join-Path $repo 'release-notes.md') -Raw) | Should -Not -Match 'first thing'
     }
 
     It 'plans no release when only docs and chores have changed' {
         $repo = New-TestRepository
         Add-TestCommit $repo 'feat: first thing'
-        git -C $repo tag v0.1.0
+        git -C $repo tag v1.0.0
         Add-TestCommit $repo 'docs: reword'
-        Add-TestCommit $repo 'chore(release): v0.1.0 [skip ci]'
+        Add-TestCommit $repo 'chore(release): v1.0.0 [skip ci]'
 
         & (Join-Path $script:Scripts 'plan-release.ps1') -RepositoryPath $repo
 
@@ -510,6 +512,6 @@ Describe 'plan-release.ps1' {
 
         $printed = & (Join-Path $script:Scripts 'plan-release.ps1') -RepositoryPath $repo 6>&1 | Out-String
 
-        $printed | Should -Match 'version=0.1.0'
+        $printed | Should -Match 'version=1.0.0'
     }
 }

@@ -21,7 +21,7 @@ param(
     [string]$RepositoryUrl = '',
 
     # The version of the first release, whatever the commits are.
-    [string]$InitialVersion = '0.1.0',
+    [string]$InitialVersion = '1.0.0',
 
     [string]$NotesPath = 'release-notes.md',
 
