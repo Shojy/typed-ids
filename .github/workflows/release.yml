@@ -125,12 +125,17 @@ jobs:
           $stale = gh api "repos/$repo/releases" --paginate --jq ".[] | select(.draft == true and .tag_name == `"$env:TAG`") | .id"
           foreach ($id in @($stale)) { if ($id) { gh api --method DELETE "repos/$repo/releases/$id" | Out-Null } }
 
-          $packages = (Get-ChildItem dist -Filter *.nupkg).FullName
-          gh release create $env:TAG @packages --draft --title $env:TAG --notes-file release-notes.md --target $env:GITHUB_SHA
-          if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
+          # The id is taken from the response that creates the draft. Looking it up in the list of releases straight
+          # afterwards did not work: the list did not include the draft that had just been created.
+          $id = gh api --method POST "repos/$repo/releases" -f "tag_name=$env:TAG" -f "name=$env:TAG" -f "target_commitish=$env:GITHUB_SHA" -F draft=true -F 'body=@release-notes.md' --jq .id
+          if ($LASTEXITCODE -ne 0 -or -not $id) { throw 'Could not create the draft release.' }
 
-          $id = gh api "repos/$repo/releases" --paginate --jq ".[] | select(.draft == true and .tag_name == `"$env:TAG`") | .id"
-          if (-not $id) { throw 'The draft release was created but could not be found.' }
+          foreach ($package in Get-ChildItem dist -Filter *.nupkg) {
+            $name = [uri]::EscapeDataString($package.Name)
+            gh api --method POST "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" -H 'Content-Type: application/octet-stream' --input $package.FullName | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not attach $($package.Name) to the draft release." }
+          }
+
           Add-Content $env:GITHUB_OUTPUT "id=$id"
 
       # Packing takes a while. If another pull request has been merged since, this run steps aside: the run for that
