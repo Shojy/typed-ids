@@ -97,6 +97,31 @@ public class TypeConverterTests
     }
 
     [Fact]
+    public void An_id_that_disables_the_type_converter_has_none()
+    {
+        Assert.False(For<NoConverterId>().CanConvertFrom(typeof(string)));
+        Assert.False(For<NoConverterClassId>().CanConvertFrom(typeof(string)));
+        Assert.IsNotType<TypedIdTypeConverter<NoConverterId>>(For<NoConverterId>());
+        Assert.Empty(typeof(NoConverterId).GetCustomAttributes(typeof(TypeConverterAttribute), inherit: false));
+    }
+
+    [Fact]
+    public void Disabling_the_type_converter_leaves_the_rest_of_the_id_alone()
+    {
+        var id = NoConverterId.New();
+
+        Assert.Equal(id, NoConverterId.Parse(id.ToString()));
+        Assert.Matches("^nco_[0-9a-f]{32}$", id.ToString());
+        Assert.Equal(id, System.Text.Json.JsonSerializer.Deserialize<NoConverterId>(System.Text.Json.JsonSerializer.Serialize(id)));
+    }
+
+    [Fact]
+    public void Setting_the_property_to_false_is_the_same_as_leaving_it_out()
+    {
+        Assert.IsType<TypedIdTypeConverter<ExplicitConverterId>>(For<ExplicitConverterId>());
+    }
+
+    [Fact]
     public void An_optional_id_reads_empty_text_as_null_and_anything_else_as_the_id()
     {
         var converter = For<UserId?>();

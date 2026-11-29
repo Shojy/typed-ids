@@ -25,6 +25,12 @@ public partial struct MutableStruct { }
 [TypedId("cus_")]
 public sealed partial class CustomerId { }
 
+[TypedId("nco_", DisableTypeConverter = true)]
+public readonly partial record struct NoConverterId;
+
+[TypedId(BackingTypes.ULID, DisableTypeConverter = true)]
+public sealed partial record NoConverterClassId { }
+
 [TypedId("inv_", BackingTypes.ULID)]
 public sealed partial record InvoiceId { }
 

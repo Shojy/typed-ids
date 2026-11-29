@@ -37,6 +37,14 @@ public readonly partial record struct NamedArgumentId;
 [TypedId("int_")]
 internal readonly partial record struct InternalId;
 
+/// <summary>Opts out of the type converter.</summary>
+[TypedId("nco_", DisableTypeConverter = true)]
+public readonly partial record struct NoConverterId;
+
+/// <summary>The default, written out.</summary>
+[TypedId("yco_", BackingTypes.ULID, DisableTypeConverter = false)]
+public readonly partial record struct ExplicitConverterId;
+
 public partial class Outer
 {
     public partial struct Inner
