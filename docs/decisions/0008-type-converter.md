@@ -14,12 +14,13 @@ Each consumer had to write the same small converter and put it on each ID. This 
 - **The converter** is `TypedIds.ComponentModel.TypedIdTypeConverter<TId>`, in the runtime library next to the JSON converter. It converts from `string` to the ID and nothing else. Writing uses `ToString()`, which the base `TypeConverter` already does for `string`.
 - **It uses the witness** (ADR 0003, ADR 0006), through `TypedIdSupport.GetWitness<TId>()`, as the JSON converter does. It needs no static abstract members, so `TId` carries no constraint and it works on `netstandard2.0`. It does not require `IParsable<T>`, which a consumer on an old language version does not get.
 - **The generator writes the attribute** `[TypeConverter(typeof(TypedIdTypeConverter<T>))]` for every ID, the same way it writes `[JsonConverter]`. It checks that `TypeConverterAttribute` and the converter are accessible first.
+- **It can be turned off.** `TypedIdAttribute.DisableTypeConverter` is an optional named property, `false` by default, so `[TypedId("usr_", DisableTypeConverter = true)]` leaves the attribute off. It is a property rather than a constructor argument so it needs no overload and reads clearly at the call site. The generator reads it from the attribute's named arguments. Everything else about the ID is unchanged, and `[JsonConverter]` has no such switch.
 - **An author's own `[TypeConverter]` wins.** `TypeConverterAttribute` cannot be applied twice (CS0579), so if the ID already carries one, on any part of the type, the generator writes none. This keeps existing code compiling after an upgrade.
 - **Invalid text throws `FormatException`**, with the type's name and the text, as `Guid`'s converter does.
 - **Only text converts.** An ID is not read from a `Guid` or a number: `FromGuid` says that in the code, where a converter would hide it.
 
 ## Consequences
 - Easier: an ID works as an Identity key and as a bound property with no code of its own.
-- Easier: nothing to register and no option to set.
+- Easier: nothing to register, and no option that has to be set.
 - Harder: every ID now has an attribute that reflection-based code can see. It costs nothing until `TypeDescriptor` is asked.
-- There is no switch to turn the attribute off. An author who does not want it writes their own `[TypeConverter]`.
+- An author who wants no type converter sets `DisableTypeConverter`, and one who wants a different one writes their own `[TypeConverter]`. Either way the generator stays out of the way.

@@ -40,6 +40,7 @@ The generated code has to compile for every consumer, so the parse step checks w
 | `JsonConverterAttribute` not accessible | The converter attribute is not written |
 | `TypeConverterAttribute` not accessible | The type converter attribute is not written |
 | The ID already has `[JsonConverter]` or `[TypeConverter]` | That attribute is not written again |
+| `DisableTypeConverter = true` on `[TypedId]` | The type converter attribute is not written |
 | `NotNullWhenAttribute` not accessible | The attribute is left off `TryParse` |
 
 A type is only used if it is *accessible*, not merely found. A polyfill that is internal to another assembly is not.
