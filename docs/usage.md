@@ -121,6 +121,26 @@ internal partial class AppJsonContext : JsonSerializerContext;
 
 For a struct ID there is a second way: list the converters on the context with `[JsonSourceGenerationOptions(Converters = ...)]`. That does not work for a class.
 
+## Type conversion
+
+Every ID has a `TypeConverter` that reads and writes its string form, prefix included. Code that turns text into a value without knowing the type asks `TypeDescriptor` for one, so this is what makes an ID usable there. ASP.NET Core Identity reads a user's key this way, MVC and Razor Pages use it to bind form, query and route values, and the configuration binder uses it for settings.
+
+```csharp
+var converter = TypeDescriptor.GetConverter(typeof(UserId));
+var id = (UserId)converter.ConvertFromInvariantString("usr_01a2243636b571e4a536c7dbd827d394")!;
+```
+
+- Text that is not a valid ID throws `FormatException`, and an ID with another type's prefix is not valid.
+- White space around the text is ignored.
+- Only text is converted. An ID is never read from a `Guid` or a number, so use `FromGuid` for that.
+- The generator puts `[TypeConverter(typeof(TypedIdTypeConverter<T>))]` on the ID, so there is nothing to register. If you write a `[TypeConverter]` on the ID yourself, TypedIds notices it and does not add a second one.
+
+So an ID can be the key of an Identity user. The database side is `UseTypedIds()` (see [EF Core](#ef-core)), and the ID needs no converter of its own:
+
+```csharp
+public class AppUser : IdentityUser<UserId>;
+```
+
 ## ASP.NET Core
 
 Minimal APIs bind IDs from the route, the query string and JSON bodies, and MVC controllers bind them from the route and JSON bodies, with no extra setup. An invalid ID gives a 400 response.

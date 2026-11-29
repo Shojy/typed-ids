@@ -18,6 +18,7 @@ A `UserId` cannot be passed where an `OrderId` is expected, and the prefix says 
 - **An optional prefix per type.** `usr_`, `ord_`, or none.
 - **Four declaration forms.** `record struct`, `struct`, sealed `record` and sealed `class`.
 - **System.Text.Json** converters, including dictionary keys, and binding in ASP.NET Core minimal APIs and MVC.
+- **TypeConverter** on every ID, so ASP.NET Core Identity keys, MVC and Razor Pages binding and configuration binding work.
 - **EF Core** support for keys, foreign keys and composite keys, with client-side key generation.
 - **Guid interop.** `FromGuid` and `AsGuid()` for UUID and ULID IDs.
 - **Targets** `net11.0`, `net10.0`, `netstandard2.1` and `netstandard2.0`, so IDs can live in any domain library.
@@ -26,7 +27,7 @@ A `UserId` cannot be passed where an `OrderId` is expected, and the prefix says 
 
 | Package | Contains |
 |---------|----------|
-| `Shojy.TypedIds` | The attribute, the generator and the `System.Text.Json` converters. Reference this one |
+| `Shojy.TypedIds` | The attribute, the generator, the `System.Text.Json` converters and the `TypeConverter`. Reference this one |
 | `Shojy.TypedIds.EfCore` | EF Core converters, key generation and `UseTypedIds()` |
 
 The name `TypedIds` was already taken on nuget.org, so the packages are called `Shojy.TypedIds` and `Shojy.TypedIds.EfCore`. The assembly and the namespaces are still `TypedIds`.

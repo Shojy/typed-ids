@@ -4,7 +4,7 @@
 
 | Project | Targets | Role |
 |---------|---------|------|
-| `src\TypedIds` | `net11.0`, `net10.0`, `netstandard2.1`, `netstandard2.0` | The attribute, the interfaces, ID generation, text codecs, the `System.Text.Json` converter. The generator is packed inside it |
+| `src\TypedIds` | `net11.0`, `net10.0`, `netstandard2.1`, `netstandard2.0` | The attribute, the interfaces, ID generation, text codecs, the `System.Text.Json` converter and the `TypeConverter`. The generator is packed inside it |
 | `src\TypedIds.Generator` | `netstandard2.0` | The incremental source generator. Not referenced as a library |
 | `src\TypedIds.EfCore` | `net11.0`, `net10.0` | EF Core converters, key generation and registration |
 
@@ -18,8 +18,10 @@ flowchart LR
     G --> P["Generated half:<br/>Value, New, Parse, ToString,<br/>equality, ordering"]
     P --> S["TypedIdSupport<br/>generation and text codecs"]
     P --> J["TypedIdJsonConverter&lt;T&gt;"]
+    P --> C["TypedIdTypeConverter&lt;T&gt;"]
     P --> W["ITypedId&lt;T&gt; witness members"]
     W --> J
+    W --> C
     W --> E["TypedIds.EfCore<br/>converters, selector, key convention"]
 ```
 
@@ -36,6 +38,8 @@ The generated code has to compile for every consumer, so the parse step checks w
 | C# older than 8 | TID007 error, no output |
 | C# older than 11, or no `IParsable<T>` | `IParsable<T>` is not implemented |
 | `JsonConverterAttribute` not accessible | The converter attribute is not written |
+| `TypeConverterAttribute` not accessible | The type converter attribute is not written |
+| The ID already has `[JsonConverter]` or `[TypeConverter]` | That attribute is not written again |
 | `NotNullWhenAttribute` not accessible | The attribute is left off `TryParse` |
 
 A type is only used if it is *accessible*, not merely found. A polyfill that is internal to another assembly is not.
