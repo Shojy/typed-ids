@@ -19,6 +19,7 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
 {
     private const string AttributeMetadataName = "TypedIds.TypedIdAttribute";
     private const int MaxPrefixLength = 64;
+    private const string DisableTypeConverterName = "DisableTypeConverter";
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -108,7 +109,7 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
             containers.Insert(0, new ContainerInfo(KeywordOf(container), container.Identifier.Text));
         }
 
-        ReadAttribute(context.Attributes[0], out var prefix, out var backingValue);
+        ReadAttribute(context.Attributes[0], out var prefix, out var backingValue, out var disableTypeConverter);
 
         if (!IsValidPrefix(prefix))
         {
@@ -153,6 +154,13 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
                 && IsAvailable(compilation, "TypedIds.Json.TypedIdJsonConverter`1")
                 && !symbol.GetAttributes().Any(attribute
                     => attribute.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonConverterAttribute"),
+            // Likewise for [TypeConverter]: it cannot be applied twice, and an author who wrote one chose it. This also
+            // keeps an ID that already names its own converter compiling when the package is upgraded.
+            EmitTypeConverter: !disableTypeConverter
+                && IsAvailable(compilation, "System.ComponentModel.TypeConverterAttribute")
+                && IsAvailable(compilation, "TypedIds.ComponentModel.TypedIdTypeConverter`1")
+                && !symbol.GetAttributes().Any(attribute
+                    => attribute.AttributeClass?.ToDisplayString() == "System.ComponentModel.TypeConverterAttribute"),
             EmitNotNullWhen: IsAvailable(compilation, "System.Diagnostics.CodeAnalysis.NotNullWhenAttribute"));
 
         return new ParseResult(model, diagnosticArray);
@@ -161,11 +169,21 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
     /// <summary>
     /// Reads the constructor arguments by parameter type, so both <c>[TypedId("p", backing)]</c> and
     /// <c>[TypedId(backing)]</c> work, and omitted optional arguments fall back to their declared defaults.
+    /// Also reads the named <c>DisableTypeConverter</c> property, which is off unless it is set.
     /// </summary>
-    private static void ReadAttribute(AttributeData attribute, out string prefix, out int backing)
+    private static void ReadAttribute(AttributeData attribute, out string prefix, out int backing, out bool disableTypeConverter)
     {
         prefix = string.Empty;
         backing = (int)Backing.UuidV7;
+        disableTypeConverter = false;
+
+        foreach (var named in attribute.NamedArguments)
+        {
+            if (named.Key == DisableTypeConverterName && named.Value.Value is bool disabled)
+            {
+                disableTypeConverter = disabled;
+            }
+        }
 
         var constructor = attribute.AttributeConstructor;
         if (constructor is null)

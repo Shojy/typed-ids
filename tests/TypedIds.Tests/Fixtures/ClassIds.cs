@@ -25,6 +25,10 @@ public sealed partial class UnprefixedClassId;
 [TypedId]
 internal sealed partial record InternalClassId;
 
+/// <summary>Opts out of the type converter.</summary>
+[TypedId("ncc_", BackingTypes.NanoID, DisableTypeConverter = true)]
+public sealed partial class NoConverterClassId;
+
 /// <summary>Only ever used by one test, so nothing else has run its static initialiser first.</summary>
 [TypedId("nvr_")]
 public sealed partial class NeverTouchedId;

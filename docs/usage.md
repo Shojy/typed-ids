@@ -31,7 +31,7 @@ There are four ways to declare an ID:
 - Write `readonly partial`, not `partial readonly`. C# requires `partial` to come immediately before `struct`, `class` or `record`, and the other order fails with CS0267.
 - A plain `struct` or `class` written with a semicolon (`partial struct Foo;`) needs C# 12. On older language versions write `partial struct Foo { }`.
 - A record class needs C# 9, and a record struct needs C# 10. Plain types need C# 8.
-- Both attribute arguments are optional.
+- Both attribute arguments are optional. `DisableTypeConverter` is an optional named property (see [Type conversion](#type-conversion)).
 
 ```csharp
 [TypedId]                                   // no prefix, UUIDv7
@@ -120,6 +120,32 @@ internal partial class AppJsonContext : JsonSerializerContext;
 ```
 
 For a struct ID there is a second way: list the converters on the context with `[JsonSourceGenerationOptions(Converters = ...)]`. That does not work for a class.
+
+## Type conversion
+
+Every ID has a `TypeConverter` that reads and writes its string form, prefix included. Code that turns text into a value without knowing the type asks `TypeDescriptor` for one, so this is what makes an ID usable there. ASP.NET Core Identity reads a user's key this way, MVC and Razor Pages use it to bind form, query and route values, and the configuration binder uses it for settings.
+
+```csharp
+var converter = TypeDescriptor.GetConverter(typeof(UserId));
+var id = (UserId)converter.ConvertFromInvariantString("usr_01a2243636b571e4a536c7dbd827d394")!;
+```
+
+- Text that is not a valid ID throws `FormatException`, and an ID with another type's prefix is not valid.
+- White space around the text is ignored.
+- Only text is converted. An ID is never read from a `Guid` or a number, so use `FromGuid` for that.
+- The generator puts `[TypeConverter(typeof(TypedIdTypeConverter<T>))]` on the ID, so there is nothing to register. If you write a `[TypeConverter]` on the ID yourself, TypedIds notices it and does not add a second one.
+- To have no type converter at all, set `DisableTypeConverter` on the attribute. Nothing else about the ID changes.
+
+```csharp
+[TypedId("tmp_", DisableTypeConverter = true)]
+public readonly partial record struct TempId;
+```
+
+So an ID can be the key of an Identity user. The database side is `UseTypedIds()` (see [EF Core](#ef-core)), and the ID needs no converter of its own:
+
+```csharp
+public class AppUser : IdentityUser<UserId>;
+```
 
 ## ASP.NET Core
 

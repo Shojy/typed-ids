@@ -84,6 +84,15 @@ An empty ID round-trips through text and JSON. A Nano ID constructed from a stri
 - Text: `TryParse` sets its `out` parameter to `null` on failure. `Parse(null)` throws `ArgumentNullException`.
 - JSON: `null` reads as `null` and is written as `null`.
 
+## Type conversion
+
+`TypeDescriptor.GetConverter` returns `TypedIdTypeConverter<T>` for every ID, for every backing and declaration form.
+
+- It converts from `string` only, and to `string` (the text form above, prefix included). It does not convert from `Guid` or numbers.
+- White space around the text is ignored. The match is otherwise the one `TryParse` makes, so an ID with another type's prefix, and an empty string, are not valid.
+- Invalid text throws `FormatException`. For `T?` of a struct ID, an empty string reads as `null`.
+- `[TypedId(..., DisableTypeConverter = true)]` leaves the converter off the ID. The property is optional and `false` by default. An ID that already carries its own `[TypeConverter]` gets no second one, whatever the property says.
+
 ## Prefix rules
 
 - Up to 64 characters.

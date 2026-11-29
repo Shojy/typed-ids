@@ -21,3 +21,4 @@ Strongly typed IDs for .NET, written as a Roslyn source generator.
 | [0005](decisions/0005-target-frameworks.md) | Target frameworks and how they are tested |
 | [0006](decisions/0006-reference-type-ids.md) | Typed IDs as classes and record classes |
 | [0007](decisions/0007-automated-releases.md) | Automated releases |
+| [0008](decisions/0008-type-converter.md) | A TypeConverter on every ID |
