@@ -153,6 +153,12 @@ public sealed class TypedIdGenerator : IIncrementalGenerator
                 && IsAvailable(compilation, "TypedIds.Json.TypedIdJsonConverter`1")
                 && !symbol.GetAttributes().Any(attribute
                     => attribute.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonConverterAttribute"),
+            // Likewise for [TypeConverter]: it cannot be applied twice, and an author who wrote one chose it. This also
+            // keeps an ID that already names its own converter compiling when the package is upgraded.
+            EmitTypeConverter: IsAvailable(compilation, "System.ComponentModel.TypeConverterAttribute")
+                && IsAvailable(compilation, "TypedIds.ComponentModel.TypedIdTypeConverter`1")
+                && !symbol.GetAttributes().Any(attribute
+                    => attribute.AttributeClass?.ToDisplayString() == "System.ComponentModel.TypeConverterAttribute"),
             EmitNotNullWhen: IsAvailable(compilation, "System.Diagnostics.CodeAnalysis.NotNullWhenAttribute"));
 
         return new ParseResult(model, diagnosticArray);

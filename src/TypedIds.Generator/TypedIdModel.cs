@@ -36,6 +36,7 @@ internal sealed record TypedIdModel(
     Backing Backing,
     bool EmitParsable,
     bool EmitJsonConverter,
+    bool EmitTypeConverter,
     bool EmitNotNullWhen);
 
 /// <summary>Either a model to emit, or the reasons there is none. Both can be present (a warning plus output).</summary>

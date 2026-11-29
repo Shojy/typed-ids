@@ -81,6 +81,11 @@ internal static class Emitter
             w.Line("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::TypedIds.Json.TypedIdJsonConverter<" + self + ">))]");
         }
 
+        if (m.EmitTypeConverter)
+        {
+            w.Line("[global::System.ComponentModel.TypeConverter(typeof(global::TypedIds.ComponentModel.TypedIdTypeConverter<" + self + ">))]");
+        }
+
         w.Line("partial " + DeclarationKeyword(m.Kind) + m.Name + " : " + interfaces);
         w.Open();
 
